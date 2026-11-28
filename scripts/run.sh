@@ -2,4 +2,5 @@
 set -e
 
 SCRIPT_DIR="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd)"
-exec python "$SCRIPT_DIR/run.py" "$@"
+cd -- "$SCRIPT_DIR/.."
+exec python -m scripts.run "$@"

@@ -32,12 +32,12 @@ datasets:
 
   fmnist:
     num_classes: 10
-    client_epochs: 100
+    client_epochs: 50
     rounds: 100
-    image_size: 64
+    image_size: 32
     image_channel: 1
-    batchsize: 64
-    cl_batchsize: 128
+    batchsize: 32
+    cl_batchsize: 64
     lr: 2.0e-4
 
   tiny_imagenet:

@@ -1,12 +1,12 @@
-from scripts.script_utils import run_sweep
+from script_utils import run_sweep
 
 if __name__ == "__main__":
     server = "mine"
-    max_jobs = 2
+    max_jobs = 1
     script_methods = [
-        # ("train.cl", "cl"),
-        # *[("train.os", f"client{i}_os") for i in range(5)],
-        ("train.fed_diffuse", "fed_diffuse"),
+        # ("train.os", "cl"),
+        *[("train.os", f"client{i}_os") for i in range(5)],
+        # ("train.fed_diffuse", "fed_diffuse"),
         # ("train.vq", "codebooks"),
         # ("train.pfdm", "pfdm"),
         # ("train.vq", "vq"),
@@ -14,8 +14,8 @@ if __name__ == "__main__":
 
     datasets = [
         # "cifar10",
-        # "fmnist",
-        "celeba",
+        "fmnist",
+        # "celeba",
         # "tiny_imagenet",
     ]
 

@@ -60,15 +60,16 @@ def sample_data(model, img_path, num_samplings, show_tqdm=True):
         ddpm_sample(model, img_path, num_samplings, show_tqdm=show_tqdm)
 
 
-def compute_clean_fid(img_path):
+def compute_clean_fid(img_path, dataset, image_size):
     score = fid.compute_fid(
-        str(img_path),
-        dataset_name=args.dataset,
-        dataset_res=args.image_size,
+        img_path,
+        dataset_name=dataset,
+        dataset_res=image_size,
         dataset_split="train",
         num_workers=0,
     )
     return score
+
 
 
 def load_ema_checkpoint(model, checkpoint):

@@ -1,5 +1,5 @@
 import argparse
-from scripts.script_utils import run_task
+from script_utils import run_task
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(allow_abbrev=False)

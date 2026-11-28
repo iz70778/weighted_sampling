@@ -71,6 +71,7 @@ def run_task(script, server, params=None):
         if pythonpath else str(PROJECT_ROOT)
     )
 
+    print(task_params)
     dataset = task_params.get("dataset") or "cifar10"
     method = task_params.get("method") or script.rsplit(".", 1)[-1]
 
@@ -124,7 +125,7 @@ def run_sweep(script_methods, server, max_jobs, grid):
 
     print(f"Total experiments: {len(combinations)}")
     for i, (script, params) in enumerate(combinations, start=1):
-        print(f"[{i}/{len(combinations)}]")
+        print(f"[{i}/{len(combinations)}] Script: {script!r} {params}", file=sys.stderr)
 
     failed = 0
 
