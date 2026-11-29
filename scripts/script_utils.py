@@ -104,7 +104,7 @@ def run_task(script, server, params=None):
 
         return_code = process.wait()
 
-    if return_code == 0 and done_file is not None:
+    if return_code == 0:
         done_file.parent.mkdir(parents=True, exist_ok=True)
         with done_file.open("a", encoding="utf-8") as file:
             file.write(f"{task_key}\n")

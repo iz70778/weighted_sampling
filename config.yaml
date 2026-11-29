@@ -36,7 +36,7 @@ datasets:
     rounds: 100
     image_size: 32
     image_channel: 1
-    batchsize: 32
+    batchsize: 64
     cl_batchsize: 64
     lr: 2.0e-4
 

@@ -5,7 +5,7 @@ if __name__ == "__main__":
     max_jobs = 1
     script_methods = [
         # ("train.os", "cl"),
-        *[("train.os", f"client{i}_os") for i in range(5)],
+        *[("train.os", f"client{i}_os") for i in range(1)],
         # ("train.fed_diffuse", "fed_diffuse"),
         # ("train.vq", "codebooks"),
         # ("train.pfdm", "pfdm"),
