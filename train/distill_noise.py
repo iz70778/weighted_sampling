@@ -234,17 +234,29 @@ def prepare_pools(args, teachers, sizes, remain_steps, cfg, device):
     torch.save([(p.x, p.current_t, p.target_t) for p in pools], path)
     return pools
 
+"""
+warmup_mode = "ddim_bounded"
+init_train_mode = "ddim_bounded"
+train_mode = "ddim_bounded"
+max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
+ddim_steps = 50  # Number of grid intervals for ddim_grid.
+remain_ratio = 0.3  # R = round(remain_ratio * T).
+tau = 0.0  # 0 优先选剩余距离最大者，同分随机；正数为 softmax 温度（单位为时间步）。
+fid: 20.95
+
+
+"""
 
 warmup_mode = "ddim_bounded"
 init_train_mode = "ddim_bounded"
 train_mode = "ddim_bounded"
 max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
 ddim_steps = 50  # Number of grid intervals for ddim_grid.
-remain_ratio = 0.7  # R = round(remain_ratio * T).
+remain_ratio = 0.3  # R = round(remain_ratio * T).
 tau = 0.0  # 0 优先选剩余距离最大者，同分随机；正数为 softmax 温度（单位为时间步）。
 
 pool_size = 50_000
-distill_epochs = 5  # 只计阶段 3；阶段 2 的学生更新另外累计。
+distill_epochs = 100  # 只计阶段 3；阶段 2 的学生更新另外累计。
 init_client_opt = "fed_avg"
 
 if __name__ == "__main__":

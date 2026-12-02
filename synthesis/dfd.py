@@ -53,10 +53,10 @@ def ula_step(x, neg_gradlogp, eta):
 def aggregate_fit(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
 
-    rho = 0.1
-    ord = 1.0
-    # rho = 1
-    # ord = 2
+    # rho = 0.1
+    # ord = 1.0
+    rho = 1
+    ord = 2
     eta_t = get_step_size(alpha_bar_t, rho, ord)
     # mixed samplings
     epsilons = torch.stack(noises, dim=0)
@@ -112,13 +112,12 @@ if __name__ == "__main__":
         model = load_trained_model(f"client{client}_os")
         model.eval()
         client_models.append(model)
-
     with torch.no_grad():
         for start in tqdm(range(0, args.num_samplings, args.test_batchsize), desc="Generating"):
             current_batch_size = min(args.test_batchsize, args.num_samplings - start)
 
             x = torch.randn(
-                current_batch_size, 3, args.image_size, args.image_size, device=args.device
+                current_batch_size, args.image_channel, args.image_size, args.image_size, device=args.device
             )
 
             for t in train_scheduler.timesteps:
