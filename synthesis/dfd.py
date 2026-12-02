@@ -9,7 +9,7 @@ from tqdm import tqdm
 
 from common_utils import get_train_scheduler
 from config import args
-from synthesis.syn_utils import load_trained_model, sample_data
+from synthesis.syn_utils import load_trained_model
 
 
 @dataclass

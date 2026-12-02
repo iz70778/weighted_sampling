@@ -7,18 +7,13 @@ from torch import nn
 from torchvision.models import Inception_V3_Weights, inception_v3
 from tqdm import tqdm
 
+from common_utils import get_weights, get_diff_model, get_train_scheduler
 from config import args
 from data.data_loder import get_fl_train_dataloader
-from common_utils import get_weights, logger, get_diff_model, get_train_scheduler, mark_done
-from config import args
-from data.data_loder import get_fl_train_dataloader
-from train.train_utils import get_optimizer, weight_aggregate, get_warmup_steps, save_ema_model
+from train.train_utils import get_optimizer, weight_aggregate, get_warmup_steps
 
 
 def prepare_codebooks():
-    check_path = args.check_path / args.method
-    check_path.mkdir(parents=True, exist_ok=True)
-    logger.add_log_path(check_path)
 
     weights = Inception_V3_Weights.IMAGENET1K_V1
     encoder = inception_v3(weights=weights)
@@ -50,7 +45,7 @@ def prepare_codebooks():
             torch.save({
                 "cen": torch.from_numpy(kmeans.cluster_centers_),
                 "idxs": dict(zip(idxs, kmeans.labels_.tolist())),
-            }, check_path / f"client{client}_codebook.pt")
+            }, args.check_path / f"client{client}_codebook.pt")
 
 
 def train_vq():
@@ -73,12 +68,9 @@ def train_vq():
 
     train_scheduler = get_train_scheduler()
 
-    check_path = args.check_path / args.method
-    check_path.mkdir(parents=True, exist_ok=True)
-    logger.add_log_path(check_path)
 
     for cur_round in tqdm(range(1, args.rounds + 1), dynamic_ncols=True):
-        logger.info(f"Start round {cur_round}-------------------")
+        print(f"Start round {cur_round}-------------------")
         selected_clients = np.random.choice(
             clients, num_clients_per_round, replace=False
         )
@@ -124,7 +116,7 @@ def train_vq():
                     optimizer.step()
                     total_loss += loss.item()
                 avg_loss = total_loss / len(client_loader)
-            logger.info(f"Round {cur_round} - Rank {i} - Client {client} Loss = {avg_loss:.4f}")
+            print(f"Round {cur_round} - Rank {i} - Client {client} Loss = {avg_loss:.4f}")
             client_state = local_model.state_dict()
             global_state = weight_aggregate(global_state, client_state, weights[i])
 
@@ -134,7 +126,7 @@ def train_vq():
         torch.save({
             "model_config": dict(global_model.config),
             "model": global_model.state_dict(),
-        }, check_path / f"{args.method}_{cur_round}.pth")
+        }, args.check_path / f"{args.method}_{cur_round}.pth")
         global_model.load_state_dict(global_state)
 
     torch.save({

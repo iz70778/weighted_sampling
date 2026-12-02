@@ -1,18 +1,13 @@
-import os
-
 import torch
 from diffusers import DDIMScheduler
 from torchvision.utils import save_image
 from tqdm import tqdm
 
-from common_utils import get_weights, logger, get_train_scheduler
+from common_utils import get_train_scheduler
 from config import args
-from data.data_loder import get_fl_train_dataloader
-from synthesis.syn_utils import load_trained_model, sample_data
+from synthesis.syn_utils import load_trained_model
 
 if __name__ == "__main__":
-    img_path = args.img_path / args.method
-    img_path.mkdir(parents=True, exist_ok=True)
 
     clients = list(range(args.num_clients))
 
@@ -51,6 +46,6 @@ if __name__ == "__main__":
                 x = (x.clamp(-1, 1) + 1) / 2
 
                 for j, img in enumerate(x):
-                    save_image(img, img_path / f"{client}/{i + j:05d}.png")
+                    save_image(img, args.img_path / f"{client}/{i + j:05d}.png")
 
             del client_model

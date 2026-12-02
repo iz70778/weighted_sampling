@@ -37,16 +37,7 @@ def weight_aggregate(global_state, local_state, weight):
     return global_state
 
 
-def save_ema_model(model, ema_model, method):
-    ema_model.copy_to(model.parameters())
-
-    torch.save(
-        model.state_dict(),
-        args.model_path / f"{method}.pth",
-    )
-
-
-def get_checkpoint(check_path):
+def get_checkpoint(check_path=args.check_path):
     checkpoints = list(Path(check_path).glob("*.pth"))
 
     if len(checkpoints) == 0:
@@ -56,7 +47,7 @@ def get_checkpoint(check_path):
         checkpoints,
         key=lambda p: int(p.stem.rsplit("_", 1)[-1])
     )
-
+    print(f"latest checkpoint: {latest_ckpt}")
     checkpoint = torch.load(
         latest_ckpt,
         map_location=args.device,

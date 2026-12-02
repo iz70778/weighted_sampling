@@ -4,7 +4,7 @@ import numpy as np
 import torch
 from tqdm import tqdm
 
-from common_utils import get_weights, logger, get_diff_model, get_train_scheduler
+from common_utils import get_weights, get_diff_model, get_train_scheduler
 from config import args
 from data.data_loder import get_fl_train_dataloader
 from train.train_utils import get_optimizer, weight_aggregate, get_warmup_steps
@@ -20,12 +20,8 @@ if __name__ == '__main__':
 
     train_scheduler = get_train_scheduler()
 
-    check_path = args.check_path / args.method
-    check_path.mkdir(parents=True, exist_ok=True)
-    logger.add_log_path(check_path)
-
     for cur_round in tqdm(range(1, args.rounds + 1), dynamic_ncols=True):
-        logger.info(f"Start round {cur_round}-------------------")
+        print(f"Start round {cur_round}-------------------")
         selected_clients = np.random.choice(
             clients, num_clients_per_round, replace=False
         )
@@ -59,14 +55,15 @@ if __name__ == '__main__':
                     optimizer.step()
                     total_loss += loss.item()
                 avg_loss = total_loss / len(client_loader)
-            logger.info(f"Round{cur_round} - Rank {i} - Client {client} Loss = {avg_loss:.4f}")
+            print(f"Round{cur_round} - Rank {i} - Client {client} Loss = {avg_loss:.4f}")
             client_state = local_model.state_dict()
             global_state = weight_aggregate(global_state, client_state, weights[i])
 
             del local_model
             del optimizer
 
-        torch.save(global_state, check_path / f"{args.method}_{cur_round}.pth")
         global_model.load_state_dict(global_state)
+        if (cur_round + 1) % 20 == 0:
+            torch.save(global_state, args.check_path / f"{args.method}_{cur_round}.pth")
 
     torch.save(global_model.state_dict(), args.model_path / f"{args.method}.pth")

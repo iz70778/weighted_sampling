@@ -20,14 +20,14 @@ def fetch_dataset_fmnist(args):
     ])
 
     train_data = torchvision.datasets.FashionMNIST(
-        args.dataset_path + r'/fmnist',
+        args.dataset_path,
         train=True,
         download=True,
         transform=transform_train,
     )
 
     test_data = torchvision.datasets.FashionMNIST(
-        args.dataset_path + r'/fmnist',
+        args.dataset_path,
         train=False,
         download=True,
         transform=transform_test
@@ -49,14 +49,14 @@ def fetch_dataset_cifar10(args):
     ])
 
     train_data = torchvision.datasets.CIFAR10(
-        args.dataset_path + '/cifar10',
+        args.dataset_path,
         train=True,
         download=True,
         transform=transform_train
     )
 
     test_data = torchvision.datasets.CIFAR10(
-        args.dataset_path + '/cifar10',
+        args.dataset_path,
         train=False,
         download=True,
         transform=transform_test
@@ -66,7 +66,7 @@ def fetch_dataset_cifar10(args):
 
 
 def fetch_dataset_tiny_imagenet(args):
-    data_dir = args.dataset_path / "tiny_imagenet"
+    data_dir = args.dataset_path
 
     transform_train = transforms.Compose([
         transforms.RandomHorizontalFlip(),

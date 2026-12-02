@@ -2,6 +2,7 @@ import argparse
 import random
 import sys
 from pathlib import Path
+import re
 
 import numpy as np
 import torch.utils.data
@@ -15,17 +16,19 @@ def parse_args():
 
     parser = argparse.ArgumentParser()
 
+    parser.add_argument("--dataset", type=str)
     parser.add_argument("--results_path", type=str)
     parser.add_argument("--dataset_path", type=str)
     parser.add_argument("--method", type=str)
+
     parser.add_argument("--seed", type=int)
-    parser.add_argument("--dataset", type=str)
-    parser.add_argument("--record_data", type=bool)
     parser.add_argument("--test_batchsize", type=int)
     parser.add_argument("--num_clients", type=int)
     parser.add_argument("--dirichlet_alpha", type=float)
     parser.add_argument("--num_samplings", type=int)
     parser.add_argument("--ddim", type=bool)
+    parser.add_argument("--device", type=str)
+    parser.add_argument("--type", type=str)
 
     # parser.add_argument("--rounds", type=int)
 
@@ -33,7 +36,7 @@ def parse_args():
 
     args = parser.parse_args([] if "ipykernel" in sys.modules else None)
 
-    vars(args).update(config["training"])
+    vars(args).update(config["defaults"])
     vars(args).update(config["datasets"][args.dataset])
 
     """
@@ -48,13 +51,18 @@ def parse_args():
          - cl
          - dfd
      """
+    args.dataset_path = Path(args.dataset_path) / args.dataset
     args.results_path = Path(args.results_path) / args.dataset
-    args.img_path = args.results_path / "imgs"
+    args.img_path = args.results_path / "imgs" / args.method
     args.model_path = args.results_path / "models"
-    args.check_path = args.model_path / "checkpoints"
+    args.check_path = args.results_path / "checkpoints"/ args.method
 
-    args.img_path.mkdir(parents=True, exist_ok=True)
-    args.check_path.mkdir(parents=True, exist_ok=True)
+    if args.type == "synthesis":
+        args.img_path.mkdir(parents=True, exist_ok=True)
+    elif args.type == "train":
+        args.check_path.mkdir(parents=True, exist_ok=True)
+
+    args.model_path.mkdir(parents=True, exist_ok=True)
 
     return args
 

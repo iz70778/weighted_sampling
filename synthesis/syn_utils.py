@@ -1,9 +1,7 @@
-import os
 import re
 from pathlib import Path
 
 import torch
-from cleanfid import fid
 from diffusers import DDIMScheduler, EMAModel, UNet2DModel
 from torchvision.utils import save_image
 from tqdm import tqdm
@@ -11,6 +9,18 @@ from tqdm import tqdm
 from common_utils import get_train_scheduler, get_diff_model
 from config import args
 
+def ddim_jump(model, scheduler, x_t, t: int, s: int):
+    alpha_t = scheduler.alphas_cumprod[t].to(x_t.device)
+
+    noise_pred = model(x_t, t).sample
+    x0_pred = (x_t - (1 - alpha_t).sqrt() * noise_pred) / alpha_t.sqrt()
+
+    if s == -1:
+        return x0_pred
+
+    alpha_s = scheduler.alphas_cumprod[s].to(x_t.device)
+
+    return alpha_s.sqrt() * x0_pred + (1 - alpha_s).sqrt() * noise_pred
 
 def ddpm_sample(model, img_path, num_samplings=args.num_samplings, show_tqdm=False):
     train_scheduler = get_train_scheduler()
@@ -53,23 +63,10 @@ def ddim_sample(model, img_path, num_samplings=args.num_samplings,
 
 
 def sample_data(model, img_path, num_samplings, show_tqdm=True):
-    os.makedirs(img_path, exist_ok=True)
     if args.ddim:
         ddim_sample(model, img_path, num_samplings, show_tqdm=show_tqdm)
     else:
         ddpm_sample(model, img_path, num_samplings, show_tqdm=show_tqdm)
-
-
-def compute_clean_fid(img_path, dataset, image_size):
-    score = fid.compute_fid(
-        img_path,
-        dataset_name=dataset,
-        dataset_res=image_size,
-        dataset_split="train",
-        num_workers=0,
-    )
-    return score
-
 
 
 def load_ema_checkpoint(model, checkpoint):

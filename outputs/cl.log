@@ -1,0 +1,83 @@
+nohup: ignoring input
+{'results_path': '/home/jishuo/weighted_sampling', 'dataset_path': '/home/jishuo/dataset', 'dataset': 'fmnist', 'method': 'cl'}
+/home/jishuo/weighted_sampling/fmnist/done.txt
+Start for ['run_task', '-u', '-m', 'train.os', '--results_path', '/home/jishuo/weighted_sampling', '--dataset_path', '/home/jishuo/dataset', '--dataset', 'fmnist', '--method', 'cl']
+
+  0%|          | 0.00/26.4M [00:00<?, ?B/s]
+  1%|          | 262k/26.4M [00:00<00:09, 2.62MB/s]
+  6%|▌         | 1.61M/26.4M [00:00<00:02, 8.76MB/s]
+ 13%|█▎        | 3.51M/26.4M [00:00<00:01, 13.3MB/s]
+ 20%|██        | 5.41M/26.4M [00:00<00:01, 15.5MB/s]
+ 28%|██▊       | 7.41M/26.4M [00:00<00:01, 16.9MB/s]
+ 36%|███▌      | 9.54M/26.4M [00:00<00:00, 18.2MB/s]
+ 44%|████▎     | 11.5M/26.4M [00:00<00:00, 18.7MB/s]
+ 52%|█████▏    | 13.7M/26.4M [00:00<00:00, 19.7MB/s]
+ 61%|██████    | 16.0M/26.4M [00:00<00:00, 20.6MB/s]
+ 70%|██████▉   | 18.4M/26.4M [00:01<00:00, 21.7MB/s]
+ 78%|███████▊  | 20.6M/26.4M [00:01<00:00, 21.6MB/s]
+ 86%|████████▋ | 22.8M/26.4M [00:01<00:00, 20.9MB/s]
+ 94%|█████████▍| 24.9M/26.4M [00:01<00:00, 20.1MB/s]
+100%|██████████| 26.4M/26.4M [00:01<00:00, 18.5MB/s]
+
+  0%|          | 0.00/29.5k [00:00<?, ?B/s]
+100%|██████████| 29.5k/29.5k [00:00<00:00, 1.19MB/s]
+
+  0%|          | 0.00/4.42M [00:00<?, ?B/s]
+  5%|▌         | 229k/4.42M [00:00<00:01, 2.26MB/s]
+ 40%|████      | 1.77M/4.42M [00:00<00:00, 9.92MB/s]
+ 79%|███████▉  | 3.51M/4.42M [00:00<00:00, 13.1MB/s]
+100%|██████████| 4.42M/4.42M [00:00<00:00, 12.5MB/s]
+
+  0%|          | 0.00/5.15k [00:00<?, ?B/s]
+100%|██████████| 5.15k/5.15k [00:00<00:00, 18.6MB/s]
+2026-11-29 10:44:47,983 - Method cl starts training from scratch
+2026-11-29 10:45:26,601 - Method cl - Epoch 1: Loss = 0.0955
+2026-11-29 10:45:57,224 - Method cl - Epoch 2: Loss = 0.0456
+2026-11-29 10:46:27,868 - Method cl - Epoch 3: Loss = 0.0418
+2026-11-29 10:46:58,527 - Method cl - Epoch 4: Loss = 0.0415
+2026-11-29 10:47:29,201 - Method cl - Epoch 5: Loss = 0.0400
+2026-11-29 10:48:06,133 - Method cl - Epoch 6: Loss = 0.0395
+2026-11-29 10:48:54,738 - Method cl - Epoch 7: Loss = 0.0389
+2026-11-29 10:49:53,083 - Method cl - Epoch 8: Loss = 0.0384
+2026-11-29 10:50:49,109 - Method cl - Epoch 9: Loss = 0.0379
+2026-11-29 10:51:45,712 - Method cl - Epoch 10: Loss = 0.0379
+2026-11-29 10:52:40,688 - Method cl - Epoch 11: Loss = 0.0373
+2026-11-29 10:53:36,024 - Method cl - Epoch 12: Loss = 0.0378
+2026-11-29 10:54:33,999 - Method cl - Epoch 13: Loss = 0.0372
+2026-11-29 10:55:33,648 - Method cl - Epoch 14: Loss = 0.0367
+2026-11-29 10:56:30,515 - Method cl - Epoch 15: Loss = 0.0365
+2026-11-29 10:57:28,332 - Method cl - Epoch 16: Loss = 0.0372
+2026-11-29 10:58:25,525 - Method cl - Epoch 17: Loss = 0.0365
+2026-11-29 10:59:18,451 - Method cl - Epoch 18: Loss = 0.0358
+2026-11-29 11:00:13,469 - Method cl - Epoch 19: Loss = 0.0362
+2026-11-29 11:01:06,431 - Method cl - Epoch 20: Loss = 0.0359
+2026-11-29 11:02:03,581 - Method cl - Epoch 21: Loss = 0.0360
+2026-11-29 11:02:58,102 - Method cl - Epoch 22: Loss = 0.0354
+2026-11-29 11:03:51,277 - Method cl - Epoch 23: Loss = 0.0356
+2026-11-29 11:04:43,498 - Method cl - Epoch 24: Loss = 0.0349
+2026-11-29 11:05:38,544 - Method cl - Epoch 25: Loss = 0.0354
+2026-11-29 11:06:35,863 - Method cl - Epoch 26: Loss = 0.0354
+2026-11-29 11:07:29,617 - Method cl - Epoch 27: Loss = 0.0352
+2026-11-29 11:08:21,971 - Method cl - Epoch 28: Loss = 0.0351
+2026-11-29 11:09:19,246 - Method cl - Epoch 29: Loss = 0.0353
+2026-11-29 11:10:14,622 - Method cl - Epoch 30: Loss = 0.0355
+2026-11-29 11:11:06,942 - Method cl - Epoch 31: Loss = 0.0349
+2026-11-29 11:12:00,111 - Method cl - Epoch 32: Loss = 0.0347
+2026-11-29 11:12:57,994 - Method cl - Epoch 33: Loss = 0.0351
+2026-11-29 11:13:55,056 - Method cl - Epoch 34: Loss = 0.0349
+2026-11-29 11:14:50,446 - Method cl - Epoch 35: Loss = 0.0343
+2026-11-29 11:15:47,300 - Method cl - Epoch 36: Loss = 0.0351
+2026-11-29 11:16:42,496 - Method cl - Epoch 37: Loss = 0.0350
+2026-11-29 11:17:36,775 - Method cl - Epoch 38: Loss = 0.0347
+2026-11-29 11:18:31,812 - Method cl - Epoch 39: Loss = 0.0344
+2026-11-29 11:19:26,769 - Method cl - Epoch 40: Loss = 0.0344
+2026-11-29 11:20:21,759 - Method cl - Epoch 41: Loss = 0.0348
+2026-11-29 11:21:15,778 - Method cl - Epoch 42: Loss = 0.0346
+2026-11-29 11:22:13,103 - Method cl - Epoch 43: Loss = 0.0346
+2026-11-29 11:23:10,488 - Method cl - Epoch 44: Loss = 0.0344
+2026-11-29 11:24:04,100 - Method cl - Epoch 45: Loss = 0.0342
+2026-11-29 11:25:01,929 - Method cl - Epoch 46: Loss = 0.0345
+2026-11-29 11:25:54,501 - Method cl - Epoch 47: Loss = 0.0344
+2026-11-29 11:26:51,128 - Method cl - Epoch 48: Loss = 0.0341
+2026-11-29 11:27:45,227 - Method cl - Epoch 49: Loss = 0.0344
+2026-11-29 11:28:38,496 - Method cl - Epoch 50: Loss = 0.0342

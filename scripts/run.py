@@ -1,10 +1,12 @@
 import argparse
-from script_utils import run_task
+from scripts.script_utils import run_task
 
 if __name__ == "__main__":
     parser = argparse.ArgumentParser(allow_abbrev=False)
     parser.add_argument("--server", default="mine")
     parser.add_argument("--script", required=True)
+    parser.add_argument("--dataset", required=True)
+    parser.add_argument("--log", action="store_true")
     args, extra_args = parser.parse_known_args()
 
     params = {}
@@ -22,4 +24,4 @@ if __name__ == "__main__":
 
         params[key[2:]] = value
 
-    raise SystemExit(run_task(args.script, args.server, params))
+    raise SystemExit(run_task(args.script, args.server, args.dataset, params, save_log=args.log))

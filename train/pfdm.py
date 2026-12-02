@@ -4,10 +4,10 @@ import torch
 from torch.utils.data import Subset, DataLoader, ConcatDataset
 
 from common_utils import get_train_scheduler
-from common_utils import logger, get_diff_model
+from common_utils import get_diff_model
 from config import args
 from data.data_loder import get_fl_train_dataloader
-from train.train_utils import get_optimizer, get_ema_model, save_ema_model, get_warmup_steps, get_checkpoint
+from train.train_utils import get_optimizer, get_ema_model, get_warmup_steps, get_checkpoint
 
 if __name__ == '__main__':
     method = "pfdm"
@@ -60,12 +60,10 @@ if __name__ == '__main__':
     ema_model = get_ema_model(model)
     warmup_steps = get_warmup_steps(train_loader)
 
-    check_path = args.check_path / method
-    check_path.mkdir(parents=True, exist_ok=True)
-    logger.add_log_path(check_path)
-    checkpoint = get_checkpoint(check_path)
+
+    checkpoint = get_checkpoint()
     if checkpoint is None:
-        logger.info(f"Method {method} starts training from scratch")
+        print(f"Method {method} starts training from scratch")
         start_epoch = 0
         update_step = 0
     else:
@@ -77,10 +75,9 @@ if __name__ == '__main__':
         update_step = checkpoint["update_step"]
 
         if start_epoch >= args.client_epochs:
-            logger.info(f"Method {method} has completed training")
+            print(f"Method {method} has completed training")
         else:
-            logger.info(f"Method {method} start training "
-                        f"from epoch {start_epoch}")
+            print(f"Method {method} start training from epoch {start_epoch}")
 
     model.train()
     for epoch in range(start_epoch + 1, args.client_epochs + 1):
@@ -104,7 +101,7 @@ if __name__ == '__main__':
             total_loss += loss.item()
             ema_model.step(model.parameters())
         avg_loss = total_loss / len(train_loader)
-        logger.info(f"Method {method} - Epoch {epoch}: Loss = {avg_loss:.4f}")
+        print(f"Method {method} - Epoch {epoch}: Loss = {avg_loss:.4f}")
         if epoch % 100 == 0 or epoch == args.client_epochs:
             torch.save({
                 "epoch": epoch,
@@ -112,7 +109,7 @@ if __name__ == '__main__':
                 "ema": ema_model.state_dict(),
                 "optimizer": optimizer.state_dict(),
                 "update_step": update_step,
-            }, f"{check_path}/{method}_{epoch}.pth")
+            }, args.check_path / f"{method}_{epoch}.pth")
 
     ema_model.copy_to(model.parameters())
     torch.save(

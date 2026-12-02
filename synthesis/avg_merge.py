@@ -9,8 +9,6 @@ from data.data_loder import get_fl_train_dataloader
 from synthesis.syn_utils import ddpm_sample, ddim_sample
 
 if __name__ == "__main__":
-    img_path = args.img_path / args.method
-    img_path.mkdir(parents=True, exist_ok=True)
 
     model = get_diff_model()
 
@@ -27,7 +25,7 @@ if __name__ == "__main__":
 
     model.load_state_dict(global_state)
 
-    if args.ddim_sample:
-        ddim_sample(model, img_path, show_tqdm=True)
+    if args.ddim:
+        ddim_sample(model, args.img_path, show_tqdm=True)
     else:
-        ddpm_sample(model, img_path, show_tqdm=True)
+        ddpm_sample(model, args.img_path, show_tqdm=True)

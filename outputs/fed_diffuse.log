@@ -1,0 +1,213 @@
+{'results_path': '/home/jishuo/weighted_sampling/results', 'dataset_path': '/home/jishuo/dataset', 'dataset': 'fmnist', 'method': 'cl'}
+/home/jishuo/weighted_sampling/results/fmnist/done.txt
+Start for ['run_task', '-u', '-m', 'train.os', '--results_path', '/home/jishuo/weighted_sampling/results', '--dataset_path', '/home/jishuo/dataset', '--dataset', 'fmnist', '--method', 'cl']
+2026-11-29 13:32:11,769 - Method cl starts training from scratch
+2026-11-29 13:33:07,707 - Method cl - Epoch 1: Loss = 0.1122
+2026-11-29 13:34:04,478 - Method cl - Epoch 2: Loss = 0.0464
+2026-11-29 13:34:58,780 - Method cl - Epoch 3: Loss = 0.0422
+2026-11-29 13:35:54,538 - Method cl - Epoch 4: Loss = 0.0417
+2026-11-29 13:36:54,838 - Method cl - Epoch 5: Loss = 0.0402
+2026-11-29 13:37:47,525 - Method cl - Epoch 6: Loss = 0.0397
+2026-11-29 13:38:41,411 - Method cl - Epoch 7: Loss = 0.0391
+2026-11-29 13:39:35,887 - Method cl - Epoch 8: Loss = 0.0385
+2026-11-29 13:40:28,194 - Method cl - Epoch 9: Loss = 0.0380
+2026-11-29 13:41:26,123 - Method cl - Epoch 10: Loss = 0.0380
+2026-11-29 13:42:24,520 - Method cl - Epoch 11: Loss = 0.0374
+2026-11-29 13:43:21,878 - Method cl - Epoch 12: Loss = 0.0379
+2026-11-29 13:44:19,087 - Method cl - Epoch 13: Loss = 0.0372
+2026-11-29 13:45:17,259 - Method cl - Epoch 14: Loss = 0.0367
+2026-11-29 13:46:15,655 - Method cl - Epoch 15: Loss = 0.0365
+2026-11-29 13:47:14,163 - Method cl - Epoch 16: Loss = 0.0373
+2026-11-29 13:48:12,426 - Method cl - Epoch 17: Loss = 0.0365
+2026-11-29 13:49:10,899 - Method cl - Epoch 18: Loss = 0.0359
+2026-11-29 13:50:08,974 - Method cl - Epoch 19: Loss = 0.0362
+2026-11-29 13:51:06,670 - Method cl - Epoch 20: Loss = 0.0359
+2026-11-29 13:52:05,076 - Method cl - Epoch 21: Loss = 0.0361
+2026-11-29 13:53:03,136 - Method cl - Epoch 22: Loss = 0.0354
+2026-11-29 13:54:02,137 - Method cl - Epoch 23: Loss = 0.0356
+2026-11-29 13:54:59,276 - Method cl - Epoch 24: Loss = 0.0349
+2026-11-29 13:55:57,727 - Method cl - Epoch 25: Loss = 0.0354
+2026-11-29 13:56:56,119 - Method cl - Epoch 26: Loss = 0.0356
+2026-11-29 13:57:53,587 - Method cl - Epoch 27: Loss = 0.0353
+2026-11-29 13:58:47,151 - Method cl - Epoch 28: Loss = 0.0351
+3:35:10,365 - Round4 - Rank 4 - Client 0 Loss = 0.0492
+
+  4%|▍         | 4/100 [03:31<1:27:49, 54.89s/it]2026-11-29 13:35:10,467 - Start round 5-------------------
+2026-11-29 13:35:29,411 - Round5 - Rank 0 - Client 4 Loss = 0.0441
+2026-11-29 13:35:38,835 - Round5 - Rank 1 - Client 2 Loss = 0.0503
+2026-11-29 13:35:46,181 - Round5 - Rank 2 - Client 3 Loss = 0.0459
+2026-11-29 13:35:53,424 - Round5 - Rank 3 - Client 1 Loss = 0.0498
+2026-11-29 13:36:07,156 - Round5 - Rank 4 - Client 0 Loss = 0.0468
+
+  5%|▌         | 5/100 [04:28<1:27:58, 55.57s/it]2026-11-29 13:36:07,232 - Start round 6-------------------
+2026-11-29 13:36:15,581 - Round6 - Rank 0 - Client 2 Loss = 0.0504
+2026-11-29 13:36:22,175 - Round6 - Rank 1 - Client 3 Loss = 0.0453
+2026-11-29 13:36:38,598 - Round6 - Rank 2 - Client 4 Loss = 0.0434
+2026-11-29 13:36:45,071 - Round6 - Rank 3 - Client 1 Loss = 0.0466
+2026-11-29 13:36:59,005 - Round6 - Rank 4 - Client 0 Loss = 0.0453
+
+  6%|▌         | 6/100 [05:20<1:25:05, 54.31s/it]2026-11-29 13:36:59,111 - Start round 7-------------------
+2026-11-29 13:37:09,116 - Round7 - Rank 0 - Client 2 Loss = 0.0485
+2026-11-29 13:37:27,608 - Round7 - Rank 1 - Client 4 Loss = 0.0426
+2026-11-29 13:37:34,634 - Round7 - Rank 2 - Client 1 Loss = 0.0448
+2026-11-29 13:37:41,892 - Round7 - Rank 3 - Client 3 Loss = 0.0452
+2026-11-29 13:37:56,139 - Round7 - Rank 4 - Client 0 Loss = 0.0446
+
+  7%|▋         | 7/100 [06:17<1:25:35, 55.22s/it]2026-11-29 13:37:56,206 - Start round 8-------------------
+2026-11-29 13:38:03,546 - Round8 - Rank 0 - Client 3 Loss = 0.0448
+2026-11-29 13:38:10,595 - Round8 - Rank 1 - Client 1 Loss = 0.0457
+2026-11-29 13:38:28,401 - Round8 - Rank 2 - Client 4 Loss = 0.0411
+2026-11-29 13:38:37,447 - Round8 - Rank 3 - Client 2 Loss = 0.0471
+2026-11-29 13:38:50,723 - Round8 - Rank 4 - Client 0 Loss = 0.0430
+
+  8%|▊         | 8/100 [07:12<1:24:20, 55.01s/it]2026-11-29 13:38:50,762 - Start round 9-------------------
+2026-11-29 13:39:03,613 - Round9 - Rank 0 - Client 0 Loss = 0.0427
+2026-11-29 13:39:22,643 - Round9 - Rank 1 - Client 4 Loss = 0.0408
+2026-11-29 13:39:32,640 - Round9 - Rank 2 - Client 2 Loss = 0.0455
+2026-11-29 13:39:40,442 - Round9 - Rank 3 - Client 1 Loss = 0.0437
+2026-11-29 13:39:48,328 - Round9 - Rank 4 - Client 3 Loss = 0.0428
+
+  9%|▉         | 9/100 [08:09<1:24:40, 55.83s/it]2026-11-29 13:39:48,397 - Start round 10-------------------
+2026-11-29 13:40:08,087 - Round10 - Rank 0 - Client 4 Loss = 0.0398
+2026-11-29 13:40:17,290 - Round10 - Rank 1 - Client 2 Loss = 0.0460
+2026-11-29 13:40:24,433 - Round10 - Rank 2 - Client 3 Loss = 0.0441
+2026-11-29 13:40:31,782 - Round10 - Rank 3 - Client 1 Loss = 0.0447
+2026-11-29 13:40:46,675 - Round10 - Rank 4 - Client 0 Loss = 0.0421
+
+ 10%|█         | 10/100 [09:08<1:24:54, 56.61s/it]2026-11-29 13:40:46,741 - Start round 11-------------------
+2026-11-29 13:40:54,418 - Round11 - Rank 0 - Client 1 Loss = 0.0436
+2026-11-29 13:41:10,977 - Round11 - Rank 1 - Client 4 Loss = 0.0397
+2026-11-29 13:41:19,329 - Round11 - Rank 2 - Client 2 Loss = 0.0457
+2026-11-29 13:41:28,643 - Round11 - Rank 3 - Client 3 Loss = 0.0395
+2026-11-29 13:41:43,329 - Round11 - Rank 4 - Client 0 Loss = 0.0421
+
+ 11%|█         | 11/100 [10:04<1:23:58, 56.61s/it]2026-11-29 13:41:43,368 - Start round 12-------------------
+2026-11-29 13:41:56,099 - Round12 - Rank 0 - Client 0 Loss = 0.0425
+2026-11-29 13:42:02,558 - Round12 - Rank 1 - Client 1 Loss = 0.0421
+2026-11-29 13:42:20,494 - Round12 - Rank 2 - Client 4 Loss = 0.0393
+2026-11-29 13:42:29,500 - Round12 - Rank 3 - Client 2 Loss = 0.0438
+2026-11-29 13:42:36,058 - Round12 - Rank 4 - Client 3 Loss = 0.0419
+
+ 12%|█▏        | 12/100 [10:57<1:21:18, 55.43s/it]2026-11-29 13:42:36,100 - Start round 13-------------------
+2026-11-29 13:42:42,587 - Round13 - Rank 0 - Client 1 Loss = 0.0419
+2026-11-29 13:42:49,468 - Round13 - Rank 1 - Client 3 Loss = 0.0412
+2026-11-29 13:43:02,190 - Round13 - Rank 2 - Client 0 Loss = 0.0426
+2026-11-29 13:43:10,775 - Round13 - Rank 3 - Client 2 Loss = 0.0447
+2026-11-29 13:43:28,555 - Round13 - Rank 4 - Client 4 Loss = 0.0392
+
+ 13%|█▎        | 13/100 [11:50<1:19:05, 54.54s/it]2026-11-29 13:43:28,594 - Start round 14-------------------
+2026-11-29 13:43:37,748 - Round14 - Rank 0 - Client 2 Loss = 0.0434
+2026-11-29 13:43:51,635 - Round14 - Rank 1 - Client 0 Loss = 0.0394
+2026-11-29 13:43:59,040 - Round14 - Rank 2 - Client 3 Loss = 0.0412
+2026-11-29 13:44:06,329 - Round14 - Rank 3 - Client 1 Loss = 0.0427
+2026-11-29 13:44:24,621 - Round14 - Rank 4 - Client 4 Loss = 0.0389
+
+ 14%|█▍        | 14/100 [12:46<1:18:50, 55.01s/it]2026-11-29 13:44:24,689 - Start round 15-------------------
+2026-11-29 13:44:31,964 - Round15 - Rank 0 - Client 3 Loss = 0.0416
+2026-11-29 13:44:41,304 - Round15 - Rank 1 - Client 2 Loss = 0.0436
+2026-11-29 13:44:48,547 - Round15 - Rank 2 - Client 1 Loss = 0.0390
+2026-11-29 13:45:06,978 - Round15 - Rank 3 - Client 4 Loss = 0.0387
+2026-11-29 13:45:20,870 - Round15 - Rank 4 - Client 0 Loss = 0.0401
+
+ 15%|█▌        | 15/100 [13:42<1:18:27, 55.39s/it]2026-11-29 13:45:20,947 - Start round 16-------------------
+2026-11-29 13:45:28,398 - Round16 - Rank 0 - Client 3 Loss = 0.0414
+2026-11-29 13:45:42,343 - Round16 - Rank 1 - Client 0 Loss = 0.0397
+2026-11-29 13:45:51,685 - Round16 - Rank 2 - Client 2 Loss = 0.0448
+2026-11-29 13:45:58,943 - Round16 - Rank 3 - Client 1 Loss = 0.0412
+2026-11-29 13:46:17,424 - Round16 - Rank 4 - Client 4 Loss = 0.0389
+
+ 16%|█▌        | 16/100 [14:38<1:18:02, 55.74s/it]2026-11-29 13:46:17,501 - Start round 17-------------------
+2026-11-29 13:46:36,028 - Round17 - Rank 0 - Client 4 Loss = 0.0379
+2026-11-29 13:46:45,411 - Round17 - Rank 1 - Client 2 Loss = 0.0425
+2026-11-29 13:46:52,741 - Round17 - Rank 2 - Client 3 Loss = 0.0393
+2026-11-29 13:47:00,079 - Round17 - Rank 3 - Client 1 Loss = 0.0414
+2026-11-29 13:47:14,095 - Round17 - Rank 4 - Client 0 Loss = 0.0396
+
+ 17%|█▋        | 17/100 [15:35<1:17:29, 56.02s/it]2026-11-29 13:47:14,178 - Start round 18-------------------
+2026-11-29 13:47:28,363 - Round18 - Rank 0 - Client 0 Loss = 0.0385
+2026-11-29 13:47:35,861 - Round18 - Rank 1 - Client 3 Loss = 0.0412
+2026-11-29 13:47:45,305 - Round18 - Rank 2 - Client 2 Loss = 0.0434
+2026-11-29 13:48:03,805 - Round18 - Rank 3 - Client 4 Loss = 0.0373
+2026-11-29 13:48:11,282 - Round18 - Rank 4 - Client 1 Loss = 0.0422
+
+ 18%|█▊        | 18/100 [16:32<1:17:02, 56.37s/it]2026-11-29 13:48:11,360 - Start round 19-------------------
+2026-11-29 13:48:25,557 - Round19 - Rank 0 - Client 0 Loss = 0.0386
+2026-11-29 13:48:32,869 - Round19 - Rank 1 - Client 1 Loss = 0.0395
+2026-11-29 13:48:51,301 - Round19 - Rank 2 - Client 4 Loss = 0.0381
+2026-11-29 13:49:00,642 - Round19 - Rank 3 - Client 2 Loss = 0.0429
+2026-11-29 13:49:07,976 - Round19 - Rank 4 - Client 3 Loss = 0.0393
+
+ 19%|█▉        | 19/100 [17:29<1:16:13, 56.47s/it]2026-11-29 13:49:08,052 - Start round 20-------------------
+2026-11-29 13:49:15,382 - Round20 - Rank 0 - Client 3 Loss = 0.0393
+2026-11-29 13:49:33,983 - Round20 - Rank 1 - Client 4 Loss = 0.0371
+2026-11-29 13:49:41,281 - Round20 - Rank 2 - Client 1 Loss = 0.0391
+2026-11-29 13:49:50,644 - Round20 - Rank 3 - Client 2 Loss = 0.0429
+2026-11-29 13:50:04,625 - Round20 - Rank 4 - Client 0 Loss = 0.0385
+
+ 20%|██        | 20/100 [18:26<1:15:21, 56.52s/it]2026-11-29 13:50:04,703 - Start round 21-------------------
+2026-11-29 13:50:12,200 - Round21 - Rank 0 - Client 3 Loss = 0.0398
+2026-11-29 13:50:30,725 - Round21 - Rank 1 - Client 4 Loss = 0.0369
+2026-11-29 13:50:44,758 - Round21 - Rank 2 - Client 0 Loss = 0.0390
+2026-11-29 13:50:54,412 - Round21 - Rank 3 - Client 2 Loss = 0.0437
+2026-11-29 13:51:01,830 - Round21 - Rank 4 - Client 1 Loss = 0.0396
+
+ 21%|██        | 21/100 [19:23<1:14:41, 56.73s/it]2026-11-29 13:51:01,907 - Start round 22-------------------
+2026-11-29 13:51:09,347 - Round22 - Rank 0 - Client 3 Loss = 0.0386
+2026-11-29 13:51:16,653 - Round22 - Rank 1 - Client 1 Loss = 0.0396
+2026-11-29 13:51:30,486 - Round22 - Rank 2 - Client 0 Loss = 0.0381
+2026-11-29 13:51:39,887 - Round22 - Rank 3 - Client 2 Loss = 0.0430
+2026-11-29 13:51:58,245 - Round22 - Rank 4 - Client 4 Loss = 0.0371
+
+ 22%|██▏       | 22/100 [20:19<1:13:37, 56.63s/it]2026-11-29 13:51:58,323 - Start round 23-------------------
+2026-11-29 13:52:05,661 - Round23 - Rank 0 - Client 1 Loss = 0.0395
+2026-11-29 13:52:14,935 - Round23 - Rank 1 - Client 2 Loss = 0.0414
+2026-11-29 13:52:28,812 - Round23 - Rank 2 - Client 0 Loss = 0.0385
+2026-11-29 13:52:36,156 - Round23 - Rank 3 - Client 3 Loss = 0.0388
+2026-11-29 13:52:54,567 - Round23 - Rank 4 - Client 4 Loss = 0.0363
+
+ 23%|██▎       | 23/100 [21:16<1:12:33, 56.54s/it]2026-11-29 13:52:54,645 - Start round 24-------------------
+2026-11-29 13:53:02,034 - Round24 - Rank 0 - Client 3 Loss = 0.0385
+2026-11-29 13:53:08,717 - Round24 - Rank 1 - Client 1 Loss = 0.0384
+2026-11-29 13:53:17,044 - Round24 - Rank 2 - Client 2 Loss = 0.0401
+2026-11-29 13:53:29,457 - Round24 - Rank 3 - Client 0 Loss = 0.0378
+2026-11-29 13:53:46,486 - Round24 - Rank 4 - Client 4 Loss = 0.0365
+
+ 24%|██▍       | 24/100 [22:07<1:09:50, 55.14s/it]2026-11-29 13:53:46,527 - Start round 25-------------------
+2026-11-29 13:53:59,771 - Round25 - Rank 0 - Client 0 Loss = 0.0388
+2026-11-29 13:54:07,329 - Round25 - Rank 1 - Client 1 Loss = 0.0393
+2026-11-29 13:54:16,868 - Round25 - Rank 2 - Client 2 Loss = 0.0407
+2026-11-29 13:54:24,197 - Round25 - Rank 3 - Client 3 Loss = 0.0394
+2026-11-29 13:54:42,699 - Round25 - Rank 4 - Client 4 Loss = 0.0369
+
+ 25%|██▌       | 25/100 [23:04<1:09:20, 55.48s/it]2026-11-29 13:54:42,780 - Start round 26-------------------
+2026-11-29 13:55:01,183 - Round26 - Rank 0 - Client 4 Loss = 0.0359
+2026-11-29 13:55:10,473 - Round26 - Rank 1 - Client 2 Loss = 0.0421
+2026-11-29 13:55:17,926 - Round26 - Rank 2 - Client 3 Loss = 0.0391
+2026-11-29 13:55:24,699 - Round26 - Rank 3 - Client 1 Loss = 0.0377
+2026-11-29 13:55:38,768 - Round26 - Rank 4 - Client 0 Loss = 0.0392
+
+ 26%|██▌       | 26/100 [24:00<1:08:38, 55.65s/it]2026-11-29 13:55:38,835 - Start round 27-------------------
+2026-11-29 13:55:48,404 - Round27 - Rank 0 - Client 2 Loss = 0.0415
+2026-11-29 13:56:06,903 - Round27 - Rank 1 - Client 4 Loss = 0.0356
+2026-11-29 13:56:14,240 - Round27 - Rank 2 - Client 1 Loss = 0.0389
+2026-11-29 13:56:28,299 - Round27 - Rank 3 - Client 0 Loss = 0.0386
+2026-11-29 13:56:35,701 - Round27 - Rank 4 - Client 3 Loss = 0.0394
+
+ 27%|██▋       | 27/100 [24:57<1:08:10, 56.04s/it]2026-11-29 13:56:35,782 - Start round 28-------------------
+2026-11-29 13:56:43,163 - Round28 - Rank 0 - Client 3 Loss = 0.0376
+2026-11-29 13:57:01,887 - Round28 - Rank 1 - Client 4 Loss = 0.0362
+2026-11-29 13:57:11,403 - Round28 - Rank 2 - Client 2 Loss = 0.0410
+2026-11-29 13:57:18,845 - Round28 - Rank 3 - Client 1 Loss = 0.0392
+2026-11-29 13:57:32,996 - Round28 - Rank 4 - Client 0 Loss = 0.0373
+
+ 28%|██▊       | 28/100 [25:54<1:07:41, 56.41s/it]2026-11-29 13:57:33,075 - Start round 29-------------------
+2026-11-29 13:57:40,573 - Round29 - Rank 0 - Client 3 Loss = 0.0383
+2026-11-29 13:58:00,007 - Round29 - Rank 1 - Client 4 Loss = 0.0370
+2026-11-29 13:58:07,732 - Round29 - Rank 2 - Client 1 Loss = 0.0391
+2026-11-29 13:58:22,201 - Round29 - Rank 3 - Client 0 Loss = 0.0368
+2026-11-29 13:58:31,997 - Round29 - Rank 4 - Client 2 Loss = 0.0410
+
+ 29%|██▉       | 29/100 [26:53<1:07:40, 57.19s/it]2026-11-29 13:58:32,062 - Start round 30-------------------
+2026-11-29 13:58:39,799 - Round30 - Rank 0 - Client 3 Loss = 0.0388
+2026-11-29 13:58:53,826 - Round30 - Rank 1 - Client 0 Loss = 0.0376
+2026-11-29 13:59:01,163 - Round30 - Rank 2 - Client 1 Loss = 0.0397

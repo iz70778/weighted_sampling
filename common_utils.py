@@ -1,37 +1,7 @@
-import logging
-import os
-import sys
-
 import numpy as np
 from diffusers import UNet2DModel, DDPMScheduler
 
 from config import args
-
-
-class Logger(logging.Logger):
-    def __init__(self, name="ws"):
-        super().__init__(name, level=logging.INFO)
-        self.propagate = False
-
-        self.formatter = logging.Formatter("%(asctime)s - %(message)s")
-
-        handler = logging.StreamHandler(sys.stdout)
-        handler.setFormatter(self.formatter)
-        self.addHandler(handler)
-
-    def add_log_path(self, log_path, file_name="train.log"):
-        os.makedirs(log_path, exist_ok=True)
-
-        handler = logging.FileHandler(
-            log_path / file_name, mode="a", encoding="utf-8"
-        )
-        handler.setLevel(logging.INFO)
-        handler.setFormatter(self.formatter)
-
-        self.addHandler(handler)
-
-
-logger = Logger()
 
 
 def get_diff_model(in_channels=None):
@@ -141,6 +111,7 @@ def get_train_scheduler():
 def get_weights(selected_clients, client_loaders):
     temp = np.array([len(client_loaders[client]) for client in selected_clients])
     return temp / temp.sum()
+
 
 def mark_done(script, method):
     with args.done_file.open("a", encoding="utf-8") as f:

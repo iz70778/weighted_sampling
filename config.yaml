@@ -1,23 +1,17 @@
 run:
-  method: ""
   seed: 0
-  dataset: cifar10
-#  dataset: fmnist
-  record_data: false
   test_batchsize: 256
   num_clients: 5
   dirichlet_alpha: 0.1
   num_samplings: 5000
   ddim: true
   client_selected_ratio: 1.0
-  results_path: "F:/pycodes/weighted_sampling/results"
-  data_path: "F:/data"
-
-
-training:
-  T: 1000
   device: cuda
 
+
+defaults:
+  T: 1000
+  record_data: false
 
 datasets:
   cifar10:
@@ -32,11 +26,11 @@ datasets:
 
   fmnist:
     num_classes: 10
-    client_epochs: 50
+    client_epochs: 100
     rounds: 100
     image_size: 32
     image_channel: 1
-    batchsize: 64
+    batchsize: 32
     cl_batchsize: 64
     lr: 2.0e-4
 
@@ -52,10 +46,39 @@ datasets:
 
   celeba:
     num_classes: 16
-    client_epochs: 500
+    client_epochs: 100
     rounds: 100
     image_size: 64
     image_channel: 3
     batchsize: 64
     cl_batchsize: 128
     lr: 2.0e-4
+
+server_configs:
+  mine:
+    results_path: "F:/pycodes/weighted_sampling/results"
+    dataset_path: "F:/data"
+    setup: ""
+
+  calder:
+    results_path: /scratch-calder/users/sc21s2j/weighted_sampling/results
+    dataset_path: /scratch-calder/users/sc21s2j/dataset
+    setup: module load calder/hopper miniforge3
+
+  aire:
+    results_path: /mnt/scratch/sc21s2j/weighted_sampling/results
+    dataset_path: /mnt/scratch/sc21s2j/dataset
+    setup: module load miniforge
+
+  swjtu_yll:
+    results_path: /opt/data/private/ws/results
+    dataset_path: /opt/data/private
+    setup: |-
+      source /root/miniconda3/etc/profile.d/conda.sh
+      conda activate ttt
+
+  dss:
+    results_path: /home/jishuo/weighted_sampling/results
+    dataset_path: /home/jishuo/dataset
+    setup: |-
+      source "/home/jishuo/miniforge3/etc/profile.d/conda.sh" && conda activate ttt
