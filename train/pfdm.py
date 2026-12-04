@@ -12,8 +12,8 @@ from train.train_utils import get_optimizer, get_ema_model, get_warmup_steps, ge
 if __name__ == '__main__':
     method = "pfdm"
 
-    epoch_ratio = 0.3
-    data_ratio = 0.3
+    epoch_ratio = 0.6
+    data_ratio = 1
 
     args.client_epochs = int(args.client_epochs * epoch_ratio)
 

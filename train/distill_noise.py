@@ -18,19 +18,13 @@ from synthesis.syn_utils import load_trained_model
 from train.train_utils import get_ema_model, get_optimizer, weight_aggregate
 
 
-def select_pending(remaining, bs, temperature):
+def select_pending_topk(remaining, bs):
     """Select up to bs different eligible slots. Randomize ties at temperature 0."""
     eligible = torch.where(remaining > 0)[0]
     if len(eligible) <= bs:
         return eligible
-    if temperature == 0:
-        eligible = eligible[torch.randperm(len(eligible))]
-        score = remaining[eligible]
-        return eligible[score.topk(bs, sorted=False).indices]
-    else:
-        probs = torch.softmax(remaining[eligible].double() / temperature, dim=0)
-        selected = torch.multinomial(probs, bs, replacement=False)
-        return eligible[selected]
+    eligible = eligible[torch.randperm(len(eligible))]
+    return eligible[remaining[eligible].topk(bs, sorted=False).indices]
 
 
 def draw_destinations(times, floor, mode, limit):
@@ -97,7 +91,6 @@ def advance(teacher, scheduler, x, times, dest, eps, mode, grid, alpha):
 @dataclass(frozen=True)
 class PoolSettings:
     bs: int
-    temperature: float
     limit: int | None
     scheduler: object
     grid: list[int]
@@ -146,7 +139,7 @@ class ClientPool:
         updates = 0
         with tqdm(total=work, desc=f"Warmup client {client}", unit="timestep", mininterval=30) as bar:
             while True:
-                slots = select_pending(self.current_t - floor, cfg.bs, cfg.temperature)
+                slots = select_pending_topk(self.current_t - floor, cfg.bs)
                 if not len(slots):
                     break
                 before = self.current_t[slots]
@@ -160,15 +153,11 @@ class ClientPool:
     def refill(self, building, mode):
         bs = self.settings.bs
         if building and not self.initialized:
-            remaining = self.current_t - self.target_t
-            slots = select_pending(remaining, bs, self.settings.temperature)
-            # The last unfinished slots may not fill a batch. Completed rows supply
-            # valid supervision too.
-            if len(slots) < bs:
-                done = torch.where(remaining == 0)[0]
-                extra = done[torch.randperm(len(done))[:bs - len(slots)]]
-                slots = torch.cat((slots, extra))
-            slots = slots[torch.randperm(bs)]
+            # uniform samping in min d
+            pending = torch.where(self.current_t > self.target_t)[0]
+            d = self.phase2_start_t[pending] - self.current_t[pending]
+            candidates = pending[d == d.min()]
+            slots = candidates[torch.randperm(len(candidates))[:bs]]
         else:
             slots = torch.randperm(len(self.current_t))[:bs]
 
@@ -195,7 +184,7 @@ def sample_batch(pools, weights, building, mode):
         rows = torch.where(owners == client)[0]
         while len(rows):
             xt, times, eps = pool.ready
-            count = min(len(rows), bs - pool.used)
+            count = min(len(rows), len(times) - pool.used)
             take = slice(pool.used, pool.used + count)
             out = rows[:count]
             batch_x[out] = xt[take]
@@ -203,7 +192,7 @@ def sample_batch(pools, weights, building, mode):
             batch_eps[out] = eps[take]
             pool.used += count
             rows = rows[count:]
-            if pool.used == bs:
+            if pool.used == len(times):
                 pool.refill(building, mode)
     return batch_x, batch_t, batch_eps
 
@@ -241,28 +230,26 @@ train_mode = "ddim_bounded"
 max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
 ddim_steps = 50  # Number of grid intervals for ddim_grid.
 remain_ratio = 0.3  # R = round(remain_ratio * T).
-tau = 0.0  # 0 优先选剩余距离最大者，同分随机；正数为 softmax 温度（单位为时间步）。
 fid: 20.95
 
 
 """
 
-warmup_mode = "ddim_bounded"
-init_train_mode = "ddim_bounded"
-train_mode = "ddim_bounded"
+warmup_mode = "ddpm_one"
+init_train_mode = "ddpm_one"
+train_mode = "ddpm_one"
 max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
 ddim_steps = 50  # Number of grid intervals for ddim_grid.
-remain_ratio = 0.3  # R = round(remain_ratio * T).
-tau = 0.0  # 0 优先选剩余距离最大者，同分随机；正数为 softmax 温度（单位为时间步）。
+remain_ratio = 0.256  # R = round(remain_ratio * T).
 
 pool_size = 50_000
-distill_epochs = 100  # 只计阶段 3；阶段 2 的学生更新另外累计。
+distill_epochs = 500  # 只计阶段 3；阶段 2 的学生更新另外累计。
 init_client_opt = "fed_avg"
 
 if __name__ == "__main__":
     bs = args.cl_batchsize
     args.lr = 2e-4
-    steps = pool_size // bs // 2
+    steps = pool_size // bs
 
     modes = (warmup_mode, init_train_mode, train_mode)
     if any(m not in {"ddpm_one", "ddim_grid", "ddim_bounded", "ddpm_bounded"} for m in modes):
@@ -301,7 +288,7 @@ if __name__ == "__main__":
 
     grid = [last - i * last // ddim_steps for i in range(ddim_steps + 1)] if ddim_steps else [last]
     alpha = scheduler.alphas_cumprod.to(device)
-    cfg = PoolSettings(bs, tau, max_ddpm_steps, scheduler, grid, alpha)
+    cfg = PoolSettings(bs, max_ddpm_steps, scheduler, grid, alpha)
 
     sizes = (weights * pool_size).floor().long()
     if (sizes < bs).any():
@@ -347,6 +334,7 @@ if __name__ == "__main__":
         building = any(not p.initialized for p in pools)
         first_mode = init_train_mode if building else train_mode
         for pool in pools:
+            pool.phase2_start_t = pool.current_t.clone()
             pool.refill(building, first_mode)
 
         # Phase 2, training student while denoising all samples
@@ -367,7 +355,7 @@ if __name__ == "__main__":
     # Phase 3, training student using pools
     init_updates = update_step
     print(f"All pools initialized. Student updates {init_updates} stepsduring initialization")
-    method = (f"distill_{init_client_opt}_pool{pool_size}_R{remain_steps}_tau{tau:g}"
+    method = (f"distill_{init_client_opt}_pool{pool_size}_R{remain_steps}"
               f"_warm-{warmup_mode}_init-{init_train_mode}_train-{train_mode}"
               f"_max{max_ddpm_steps}")
 

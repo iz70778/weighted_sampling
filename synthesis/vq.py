@@ -106,7 +106,7 @@ if __name__ == "__main__":
         counts = torch.bincount(idxs, minlength=len(centers))
         codebook = centers, counts.to(device=centers.device, dtype=torch.float32)
 
-        model = load_trained_model(f"client{client}_os", in_channels=5)
+        model = load_trained_model(f"client{client}_os",)
         num_samplings = int(weights[client] * args.num_samplings)
         print(f"Generating {num_samplings} images for Client {client}...")
         sample_data(model, args.img_path / str(client), num_samplings, codebook)

@@ -29,6 +29,8 @@ def prepare_codebooks():
             idxs = []
             for x, _, gidx, _ in client_loaders[client]:
                 x = (x.cuda() + 1.0) / 2.0  # undo transforms
+                if x.shape[1] == 1:
+                    x = x.repeat(1, 3, 1, 1)
                 features.append(encoder(preprocess(x.cuda())).float().cpu())
                 idxs.extend(gidx.tolist())
             features = torch.cat(features)
@@ -55,7 +57,8 @@ def train_vq():
     client_books = []
     for client in clients:
         book = torch.load(
-            args.check_path / "codebooks" / f"client{client}_codebook.pt",
+            args.results_path / "checkpoints"
+            / "codebooks" / f"client{client}_codebook.pt",
             map_location=args.device,
             weights_only=True,
         )
@@ -64,7 +67,7 @@ def train_vq():
     num_clients_per_round = math.ceil(len(clients) * args.client_selected_ratio)
     num_epochs_per_round = math.ceil(args.client_epochs / args.rounds)
 
-    global_model = get_diff_model(in_channels=5)
+    global_model = get_diff_model(in_channels=args.image_channel+2)
 
     train_scheduler = get_train_scheduler()
 
@@ -77,7 +80,7 @@ def train_vq():
         weights = get_weights(selected_clients, client_loaders)
         global_state = None
         for i, client in enumerate(selected_clients):
-            local_model = get_diff_model(in_channels=5)
+            local_model = get_diff_model(in_channels=args.image_channel+2)
             local_model.load_state_dict(global_model.state_dict())
             optimizer = get_optimizer(local_model)
             client_loader = client_loaders[client]
@@ -97,6 +100,7 @@ def train_vq():
                         device=args.device,
                     )
                     condition = client_book["cen"][code_ids].reshape(B, 2, 32, 32)
+                    condition = torch.nn.functional.adaptive_avg_pool2d(condition, x0.shape[-2:])
 
                     t = torch.randint(0, args.T, (B,), device=args.device).long()
                     noise = torch.randn_like(x0)

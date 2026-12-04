@@ -54,9 +54,27 @@ def aggregate_fit(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
 
     # rho = 0.1
-    # ord = 1.0
-    rho = 1
-    ord = 2
+    # ord = 0.5
+
+    rho = 0.1
+    ord = 1
+
+    # rho = 1
+    # ord = 2
+
+    # Standard DDPM score
+    # alpha_t = train_scheduler.alphas[t].item()
+    # epsilon = noises[0]
+    # score = -epsilon / (1 - alpha_bar_t) ** 0.5
+    # noise = torch.randn_like(x)
+    # snr = 0.27
+    # grad_norm = score.flatten(1).norm(dim=1).mean()
+    # noise_norm = noise.flatten(1).norm(dim=1).mean()
+    # eta_t = 2 * alpha_t * (
+    #         snr * noise_norm / grad_norm.clamp_min(1e-8)
+    # ) ** 2
+
+
     eta_t = get_step_size(alpha_bar_t, rho, ord)
     # mixed samplings
     epsilons = torch.stack(noises, dim=0)
@@ -68,7 +86,6 @@ def aggregate_fit(x, t, noises, train_scheduler):
     x = ula_step(x, mixture_scores, eta_t)
 
     return x
-
 
 def aggregate_fit_sde(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
@@ -104,10 +121,14 @@ if __name__ == "__main__":
     client_models = []
 
     train_scheduler = get_train_scheduler()
-    train_scheduler.set_timesteps(args.T)
+
+    # train_scheduler.set_timesteps(args.T)
+    train_scheduler.set_timesteps(50)
+    timesteps = train_scheduler.timesteps.tolist()
+    next_timesteps = timesteps[1:] + [-1]
 
     num_clients = args.num_clients
-    num_clients = 1
+    num_clients = 5
     for client in range(num_clients):
         model = load_trained_model(f"client{client}_os")
         model.eval()
@@ -120,13 +141,43 @@ if __name__ == "__main__":
                 current_batch_size, args.image_channel, args.image_size, args.image_size, device=args.device
             )
 
-            for t in train_scheduler.timesteps:
+            # for t in train_scheduler.timesteps:
+            #     noises = []
+            #     for model in client_models:
+            #         noise_pred = model(x, t).sample
+            #         noises.append(noise_pred)
+            #
+            #     x = aggregate_fit(x, t, noises, train_scheduler)
+
+            for t, next_t in zip(timesteps, next_timesteps):
+                # 所有客户端在同一个 x 和 t 上预测噪声
                 noises = []
                 for model in client_models:
-                    noise_pred = model(x, t).sample
-                    noises.append(noise_pred)
+                    noises.append(model(x, t).sample)
 
-                x = aggregate_fit(x, t, noises, train_scheduler)
+                epsilons = torch.stack(noises, dim=0)
+                mix_energies = epsilons.norm(p=2, dim=(2, 3, 4)).pow(2)
+                logits = -mix_energies
+                mix_coefs = logits.softmax(dim=0)
+                epsilon = get_mixture_scores(mix_coefs, epsilons)
+
+                # 用融合后的预测噪声做一次 DDIM 更新
+                alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
+                x0_pred = (x - (1 - alpha_bar_t) ** 0.5 * epsilon) / alpha_bar_t ** 0.5
+
+                if next_t == -1:
+                    x = x0_pred
+                    break
+
+                alpha_bar_next = train_scheduler.alphas_cumprod[next_t].item()
+                x = alpha_bar_next ** 0.5 * x0_pred + (1 - alpha_bar_next) ** 0.5 * epsilon
+
+                # 在跳步后的 x 上重新收集所有客户端的预测，再做一次校正
+                noises_next = []
+                for model in client_models:
+                    noises_next.append(model(x, next_t).sample)
+
+                x = aggregate_fit(x, next_t, noises_next, train_scheduler)
 
             x = (x.clamp(-1, 1) + 1) / 2
 
