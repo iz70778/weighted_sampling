@@ -52,8 +52,9 @@ if __name__ == '__main__':
 
             with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=args.bf_16):
                 noise_pred = model(xt, t).sample
+            loss = torch.nn.functional.mse_loss(noise_pred.float(), noise.float())
 
-            loss = torch.nn.functional.mse_loss(noise_pred, noise)
+            # loss = torch.nn.functional.mse_loss(noise_pred, noise)
             update_step += 1
             lr = args.lr * min(update_step / warmup_steps, 1.0)
             for group in optimizer.param_groups:

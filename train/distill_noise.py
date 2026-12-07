@@ -237,8 +237,9 @@ fid: 20.95
 
 warmup_mode = "ddpm_one"
 init_train_mode = "ddpm_one"
-train_mode = "ddpm_one"
-max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
+# train_mode = "ddpm_one"
+train_mode = "ddim_bounded"
+max_ddpm_steps = 20  # Inclusive maximum for either bounded mode.
 ddim_steps = 50  # Number of grid intervals for ddim_grid.
 remain_ratio = args.cl_batchsize / 1000 * 2  # R = round(remain_ratio * T).
 
@@ -250,7 +251,7 @@ init_client_opt = "fed_avg"
 
 if __name__ == "__main__":
     bs = args.cl_batchsize
-    args.lr = 3e-4
+    args.lr = 2e-4
     steps = pool_size // bs
 
     modes = (warmup_mode, init_train_mode, train_mode)

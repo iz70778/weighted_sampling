@@ -182,7 +182,7 @@ def get_test_dataloder():
 
 
 def get_cl_train_dataloader():
-    train_data, test_data, num_workers = fetch_dataset()
+    train_data, test_data = fetch_dataset()
 
     train_loader = DataLoader(
         PrunableDataset(train_data, range(len(train_data))),

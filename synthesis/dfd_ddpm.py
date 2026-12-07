@@ -53,8 +53,8 @@ def ula_step(x, neg_gradlogp, eta):
 def aggregate_fit(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
 
-    rho = 0.25
-    ord = 100
+    rho = 0.01
+    ord = 2
 
     eta_t = get_step_size(alpha_bar_t, rho, ord)
     # mixed samplings
@@ -70,6 +70,7 @@ def aggregate_fit(x, t, noises, train_scheduler):
 
 
 if __name__ == "__main__":
+    print("dfd ddpm---------------------")
     img_path = args.img_path / args.method
     os.makedirs(img_path, exist_ok=True)
 

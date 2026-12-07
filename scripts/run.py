@@ -1,4 +1,5 @@
 import argparse
+
 from scripts.script_utils import run_task
 
 if __name__ == "__main__":
@@ -6,7 +7,8 @@ if __name__ == "__main__":
     parser.add_argument("--server", default="mine")
     parser.add_argument("--script", required=True)
     parser.add_argument("--dataset", required=True)
-    parser.add_argument("--log", action="store_true")
+    parser.add_argument("--log", type=lambda x: x.lower() == "true",
+                        nargs="?", const=True, default=False)
     args, extra_args = parser.parse_known_args()
 
     params = {}
