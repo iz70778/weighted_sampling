@@ -49,7 +49,10 @@ if __name__ == '__main__':
             t = torch.randint(0, args.T, (B,), device=args.device).long()
             noise = torch.randn_like(x0)
             xt = train_scheduler.add_noise(x0, noise, t)
-            noise_pred = model(xt, t).sample
+
+            with torch.autocast(device_type="cuda", dtype=torch.bfloat16, enabled=args.bf_16):
+                noise_pred = model(xt, t).sample
+
             loss = torch.nn.functional.mse_loss(noise_pred, noise)
             update_step += 1
             lr = args.lr * min(update_step / warmup_steps, 1.0)

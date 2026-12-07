@@ -174,18 +174,22 @@ def get_test_dataloder():
     test_loader = DataLoader(
         PrunableDataset(test_data, range(len(test_data))),
         batch_size=args.test_batchsize,
+        num_workers=args.num_workers,
+        persistent_workers=args.num_workers > 0,
     )
 
     return test_loader
 
 
 def get_cl_train_dataloader():
-    train_data, test_data = fetch_dataset()
+    train_data, test_data, num_workers = fetch_dataset()
 
     train_loader = DataLoader(
         PrunableDataset(train_data, range(len(train_data))),
         batch_size=args.cl_batchsize,
-        shuffle=True
+        shuffle=True,
+        num_workers=args.num_workers,
+        persistent_workers=args.num_workers > 0,
     )
 
     return train_loader

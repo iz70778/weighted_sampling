@@ -29,7 +29,6 @@ def parse_args():
     parser.add_argument("--ddim", type=bool)
     parser.add_argument("--device", type=str)
     parser.add_argument("--type", type=str)
-
     # parser.add_argument("--rounds", type=int)
 
     parser.set_defaults(**config["run"])
@@ -55,12 +54,16 @@ def parse_args():
     args.results_path = Path(args.results_path) / args.dataset
     args.img_path = args.results_path / "imgs" / args.method
     args.model_path = args.results_path / "models"
-    args.check_path = args.results_path / "checkpoints"/ args.method
+    args.check_path = args.results_path / "checkpoints" / args.method
 
     if args.type == "synthesis":
         args.img_path.mkdir(parents=True, exist_ok=True)
     elif args.type == "train":
         args.check_path.mkdir(parents=True, exist_ok=True)
+
+    is_large_dataset = args.dataset in ["tiny_imagenet"]
+    args.bf_16 = is_large_dataset
+    args.num_workers = 4 if is_large_dataset else 0
 
     args.model_path.mkdir(parents=True, exist_ok=True)
 
