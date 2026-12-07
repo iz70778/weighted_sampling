@@ -1,6 +1,6 @@
 run:
   seed: 0
-  test_batchsize: 256
+  test_batchsize: 64
   num_clients: 5
   dirichlet_alpha: 0.1
   num_samplings: 5000
@@ -28,7 +28,7 @@ datasets:
     num_classes: 10
     client_epochs: 100
     rounds: 100
-    image_size: 32
+    image_size: 28
     image_channel: 1
     batchsize: 32
     cl_batchsize: 64

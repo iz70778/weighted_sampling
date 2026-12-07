@@ -13,7 +13,7 @@ if __name__ == '__main__':
     method = "pfdm"
 
     epoch_ratio = 0.6
-    data_ratio = 1
+    data_ratio = 0.5
 
     args.client_epochs = int(args.client_epochs * epoch_ratio)
 

@@ -5,22 +5,22 @@ if __name__ == "__main__":
     max_jobs = 1
     script_methods = [
         *[("train.os", f"client{i}_os") for i in range(5)],
-        # ("train.os", "cl"),
-        # ("train.fed_diffuse", "fed_diffuse"),
+        ("train.os", "cl"),
+        ("train.fed_diffuse", "fed_diffuse"),
         # ("train.vq", "codebooks"),
-        # ("train.pfdm", "pfdm"),
-        # ("train.vq", "vq"),
+        ("train.pfdm", "pfdm"),
+        ("train.vq", "vq"),
     ]
 
     dataset = [
         # "cifar10",
-        # "fmnist",
-        "celeba",
+        "fmnist",
+        # "celeba",
         # "tiny_imagenet",
     ][0]
 
     grid = {
-        "device": ["cuda:1"],
+        "device": ["cuda:0"],
         "seed": [0],
     }
 

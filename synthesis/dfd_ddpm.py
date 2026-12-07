@@ -53,8 +53,8 @@ def ula_step(x, neg_gradlogp, eta):
 def aggregate_fit(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
 
-    rho = 0.5
-    ord = 1
+    rho = 0.25
+    ord = 100
 
     eta_t = get_step_size(alpha_bar_t, rho, ord)
     # mixed samplings

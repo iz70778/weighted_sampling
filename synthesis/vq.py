@@ -8,7 +8,7 @@ from tqdm import tqdm
 from common_utils import get_train_scheduler
 from config import args
 from data.data_loder import get_fl_train_dataloader
-from synthesis.syn_utils import load_trained_model
+from synthesis.syn_utils import load_trained_model, sample_data
 
 
 def ddpm_sample(model, img_path, num_samplings=args.num_samplings, code_book=None, show_tqdm=False):
@@ -69,6 +69,8 @@ def ddim_sample(
 
             x = torch.randn(n, args.image_channel, args.image_size, args.image_size, device=args.device)
 
+            condition = torch.nn.functional.adaptive_avg_pool2d(condition, x.shape[-2:])
+
             for t in sample_scheduler.timesteps:
                 model_input = x if condition is None else torch.cat((x, condition), dim=1)
                 noise_pred = model(model_input, t).sample
@@ -79,7 +81,7 @@ def ddim_sample(
             for j, img in enumerate(x):
                 save_image(img, img_path / f"{i + j:05d}.png")
 
-
+#
 def sample_data(model, img_path, num_samplings, codebook):
     os.makedirs(img_path, exist_ok=True)
     if args.ddim:
@@ -95,9 +97,11 @@ if __name__ == "__main__":
 
     weights = [1 / args.num_clients for _ in range(args.num_clients)]
 
+    model = load_trained_model("vq")
+
     for client in clients:
         book = torch.load(
-            args.check_path / "codebooks" / f"{client}.pt",
+            args.results_path / "checkpoints" / "codebooks" / f"client{client}_codebook.pt",
             map_location=args.device,
             weights_only=True,
         )
@@ -106,7 +110,8 @@ if __name__ == "__main__":
         counts = torch.bincount(idxs, minlength=len(centers))
         codebook = centers, counts.to(device=centers.device, dtype=torch.float32)
 
-        model = load_trained_model(f"client{client}_os",)
         num_samplings = int(weights[client] * args.num_samplings)
         print(f"Generating {num_samplings} images for Client {client}...")
         sample_data(model, args.img_path / str(client), num_samplings, codebook)
+        # sample_data(model, args.img_path / str(client), num_samplings)
+

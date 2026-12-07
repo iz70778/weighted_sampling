@@ -240,15 +240,17 @@ init_train_mode = "ddpm_one"
 train_mode = "ddpm_one"
 max_ddpm_steps = 10  # Inclusive maximum for either bounded mode.
 ddim_steps = 50  # Number of grid intervals for ddim_grid.
-remain_ratio = 0.256  # R = round(remain_ratio * T).
+remain_ratio = args.cl_batchsize / 1000 * 2  # R = round(remain_ratio * T).
 
-pool_size = 50_000
-distill_epochs = 500  # 只计阶段 3；阶段 2 的学生更新另外累计。
+# pool_size = 50_000
+pool_size = 60_000
+
+distill_epochs = 100  # 只计阶段 3；阶段 2 的学生更新另外累计。
 init_client_opt = "fed_avg"
 
 if __name__ == "__main__":
     bs = args.cl_batchsize
-    args.lr = 2e-4
+    args.lr = 3e-4
     steps = pool_size // bs
 
     modes = (warmup_mode, init_train_mode, train_mode)
