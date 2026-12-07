@@ -161,7 +161,7 @@ def fetch_dataset():
         train_data, test_data = fetch_dataset_fmnist(args)
     elif args.dataset == "celeba":
         train_data, test_data = fetch_dataset_celeba(args)
-    elif args.dataset == "ting_imagenet":
+    elif args.dataset == "tiny_imagenet":
         train_data, test_data = fetch_dataset_tiny_imagenet(args)
     else:
         raise NotImplementedError
