@@ -35,7 +35,7 @@ def parameters_to_ndarrays(parameters):
 
 
 def get_step_size(alpha_bar_t, rho, p):
-    assert (p >= 1.0) and (rho <= 0.5)
+    # assert (p >= 1.0) and (rho <= 0.5)
     return rho * (1 - alpha_bar_t) ** p  # / (3 * 2**p)
 
 
@@ -53,8 +53,9 @@ def ula_step(x, neg_gradlogp, eta):
 def aggregate_fit(x, t, noises, train_scheduler):
     alpha_bar_t = train_scheduler.alphas_cumprod[t].item()
 
-    rho = 0.01
-    ord = 2
+    rho = 0.001
+    # rho = 0.05
+    ord = 1.5
 
     eta_t = get_step_size(alpha_bar_t, rho, ord)
     # mixed samplings

@@ -6,7 +6,7 @@ run:
   num_samplings: 5000
   ddim: true
   client_selected_ratio: 1.0
-  device: cuda
+  device: cuda:1
 
 
 defaults:
@@ -46,8 +46,8 @@ datasets:
 
   celeba:
     num_classes: 16
-    client_epochs: 100
-    rounds: 100
+    client_epochs: 50
+    rounds: 50
     image_size: 64
     image_channel: 3
     batchsize: 64

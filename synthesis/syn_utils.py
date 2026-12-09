@@ -77,9 +77,10 @@ def load_ema_checkpoint(model, checkpoint):
     ema_model.copy_to(model.parameters())
 
 
-def load_trained_model(model_name):
+def load_trained_model(model_name, model_path=args.model_path):
+    print(f"load: {model_path / model_name}")
     checkpoint = torch.load(
-        args.model_path / f"{model_name}.pth",
+        model_path / f"{model_name}.pth",
         map_location=args.device,
         weights_only=True,
     )

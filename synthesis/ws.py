@@ -14,7 +14,13 @@ if __name__ == "__main__":
         weights = [1 / args.num_clients for _ in range(args.num_clients)]
 
     for client in clients:
-        model = load_trained_model(f"client{client}_os")
+        # temp = args.model_path / "fed_distill_decoder_peer0.5" /  "pre_aggregation"
+        # temp = args.model_path / "fed_distill_decoder_avg" / "pre_aggregation"
+        temp = args.model_path / "fed_distill_all_peer0.25" / "pre_aggregation"
+        temp = args.model_path / "fed_go_all_ortho_relaxed" / "pre_aggregation"
+
+        model = load_trained_model(f"client{client}", model_path=temp)
+        # model = load_trained_model(f"client{client_os}")
         num_samplings = int(weights[client] * args.num_samplings)
         print(f"Generating {num_samplings} images for Client {client}...")
         img_path = args.img_path / str(client)
