@@ -64,7 +64,7 @@ if __name__ == '__main__':
             del optimizer
 
         global_model.load_state_dict(global_state)
-        if (cur_round + 1) % 20 == 0:
+        if (cur_round + 1) % 10 == 0:
             torch.save(global_state, args.check_path / f"{args.method}_{cur_round}.pth")
 
     torch.save(global_model.state_dict(), args.model_path / f"{args.method}.pth")

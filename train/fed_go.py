@@ -1,6 +1,19 @@
-"""Two-round federated diffusion training. Run as python -m train.fl_orthogonal."""
+"""Two-round federated diffusion with personalized, activation-based aggregation.
+
+Run from the project root: python -m train.fl_orthogonal_v2
+
+RESUME_FROM is relative to args.check_path. Use a completed round number to
+continue with the next round, or a client checkpoint to continue within a round.
+Keep the original FL_ROUNDS and client_epochs schedule. The epoch in a client
+checkpoint counts local epochs within that round.
+
+CGoFed (https://github.com/fengjiyuan/cgofed) constrains local gradients on new
+tasks. Here each recipient constrains the peer-minus-local parameter delta using
+the inputs of its own noise predictor. The peer mean excludes that recipient.
+"""
 
 import math
+import random
 from pathlib import Path
 
 import numpy as np
@@ -12,26 +25,31 @@ from config import args
 from data.data_loder import get_fl_train_dataloader
 from train.train_utils import get_ema_model, get_optimizer, get_warmup_steps
 
+FL_ROUNDS = 5
+# FL_ROUNDS = 10
+# FL_ROUNDS = 2
 
-FL_ROUNDS = 2
-SHARE = "all"               # "all" or "decoder"
+SHARE = "mid_plus_neighbors"  # "all" or "decoder"
+# SHARE = "mid"  # "all" or "decoder"
 AGGREGATION = "orthogonal"  # "orthogonal" or "scalar"
-PEER_FRACTION = 0.25        # Scalar baseline only. None selects FedAvg.
-REUSE_ONE_SHOT = True       # First round only. Use checkpoints from aligned initializations.
+REUSE_ONE_SHOT = False  # First round only. Use checkpoints from aligned initializations.
+RESUME_FROM = None  # e.g. 3 (after round 3), "3/pre_aggregation", or "3/client2_10.pth".
 
-GLOBAL_STEP = 1.0
-ORTHO_STRICT = False
-ORTHO_ENERGY = 0.97
-ORTHO_MAX_RANK = 512
-ORTHO_ACTIVATIONS = 256
-ORTHO_IMAGES = 128            # Up to this many images each for the basis and probe.
-ORTHO_BETA = 1.0
-ORTHO_DECAY = 0.98
-ORTHO_TAU = 0.01            # Relative increase in a fixed local denoising MSE probe.
+ORTHO_ENERGY = 0.97  # Minimum share of squared singular values retained per layer.
+ORTHO_IMAGES = 1024  # Maximum local images used to build the basis.
+ORTHO_PROBE_IMAGES = 1024  # Separate image budget for the fixed local MSE probe.
+ORTHO_BETA = 1.0  # Sigmoid scale for RMS activation along each basis direction.
+ORTHO_DECAY = 0.98  # Relax mu per communication round since this client's last reset.
+ORTHO_TAU = 0.01  # Relative increase in a fixed local denoising MSE probe.
+CALIBRATION_BATCH_SIZE = 64  # Forward-pass memory setting. Every calibration image is used.
 
 SHARED_PREFIXES = {
     "all": ("",),
-    "decoder": ("conv_in.", "time_embedding.", "down_blocks."),
+    "decoder": ("up_blocks.", "conv_norm_out.", "conv_out."),
+    # "decoder": ("up_blocks.1", "up_blocks.2",),
+    "encoder": ("conv_in.", "down_blocks."),
+    "mid": ("mid_block.",),
+    "mid_plus_neighbors": ("mid_block.", "down_blocks.2.", "up_blocks.0.",),
 }
 
 
@@ -54,24 +72,24 @@ def cpu_state(model):
     return {key: value.detach().to("cpu", copy=True) for key, value in model.state_dict().items()}
 
 
-def train_client(model, state, loader, scheduler, client, round_id, epochs, update_step):
-    start_epoch, path = (0, None)
-    if round_id == 1 and REUSE_ONE_SHOT:
+def train_client(model, state, loader, scheduler, client, round_id, epochs, update_step, path=None):
+    start_epoch = 0
+    resuming = path is not None
+    if not resuming and round_id == 1 and REUSE_ONE_SHOT:
         start_epoch, path = first_round_checkpoint(args.check_path, client, epochs)
         if path is None:
-            print(f"Round 1, client {client}: no eligible checkpoint, starting from common initialization")
+            print(f"Round {round_id}, client {client}: no eligible checkpoint, starting from common initialization")
 
     checkpoint = None
     if path is not None:
         checkpoint = torch.load(path, map_location="cpu", weights_only=True)
-        if int(checkpoint["epoch"]) != start_epoch:
-            raise ValueError(f"Epoch in {path} differs from its filename")
+        if resuming:
+            start_epoch = int(checkpoint["epoch"])
         state = checkpoint["model"]
         print(f"Round {round_id}, client {client}: reuse {path} (epoch {start_epoch}/{epochs})")
 
     model.load_state_dict(state)
     model.train()
-    # Fresh Adam/EMA after communication; a one-shot checkpoint resumes both.
     optimizer = get_optimizer(model)
     ema = get_ema_model(model)
     if checkpoint is not None:
@@ -108,18 +126,27 @@ def train_client(model, state, loader, scheduler, client, round_id, epochs, upda
         print(f"Round {round_id}, client {client}, epoch {epoch}/{epochs}: "
               f"loss={total_loss / len(loader):.4f}")
 
+    # Save the training weights before EMA replaces them for aggregation.
+    if not resuming or start_epoch < epochs:
+        torch.save({
+            "epoch": epochs,
+            "model": model.state_dict(),
+            "ema": ema.state_dict(),
+            "optimizer": optimizer.state_dict(),
+            "update_step": update_step,
+        }, args.check_path / str(round_id) / f"client{client}_{epochs}.pth")
+
     ema.copy_to(model.parameters())
     return cpu_state(model), update_step
 
 
 def weighted_shared(states, weights, keys):
-    """Average the selected keys on CPU. The caller supplies normalized weights."""
     representative = states[max(weights, key=weights.get)]
     mixed = {}
     for key in keys:
         ref = representative[key]
         if not ref.is_floating_point():
-            mixed[key] = ref  # A discrete buffer follows the largest contributor.
+            mixed[key] = ref
             continue
         dtype = torch.float64 if ref.dtype == torch.float64 else torch.float32
         value = torch.zeros_like(ref, dtype=dtype)
@@ -129,102 +156,99 @@ def weighted_shared(states, weights, keys):
     return mixed
 
 
-def aggregate_round(states, weights, keys, peer_fraction):
-    """All recipients read the same snapshot of the just-finished local models."""
-    if peer_fraction is None:
-        shared = weighted_shared(states, weights, keys)
-        return {client: state | shared for client, state in states.items()}
-
-    if peer_fraction == 0:
-        return states
-    result = {}
-    for client, state in states.items():
-        others = {k: w for k, w in weights.items() if k != client}
-        if not others:
-            result[client] = state
-            continue
-        total = sum(others.values())
-        coeffs = {k: peer_fraction * w / total for k, w in others.items()}
-        coeffs[client] = 1.0 - peer_fraction
-        result[client] = state | weighted_shared(states, coeffs, keys)
-    return result
-
-
 def orthogonal_layers(model, keys):
     shared = set(keys)
     layers = {}
     for name, module in model.named_modules():
         key = f"{name}.weight" if name else "weight"
         supported = isinstance(module, torch.nn.Linear) or (
-            isinstance(module, torch.nn.Conv2d) and module.groups == 1
+                isinstance(module, torch.nn.Conv2d) and module.groups == 1
         )
         if key in shared and supported:
             layers[key] = module
     return layers
 
 
-def sample_activation_rows(module, inputs, output, generator):
+def activation_rows(module, x):
+    """Return the inputs multiplied by one weight row, in weight.flatten(1) order."""
     if isinstance(module, torch.nn.Linear):
-        rows = inputs.reshape(-1, module.in_features)
-        indices = torch.randint(len(rows), (ORTHO_ACTIVATIONS,), generator=generator)
-        return rows.index_select(0, indices.to(rows.device))
+        return x.reshape(-1, module.in_features)
 
-    # Gather only sampled receptive fields, in the same C, KH, KW order as weight.
     kh, kw = module.kernel_size
-    dh, dw = module.dilation
-    sh, sw = module.stride
     if module.padding == "same":
-        ph, pw = dh * (kh - 1), dw * (kw - 1)
-        padding = (pw // 2, pw - pw // 2, ph // 2, ph - ph // 2)
+        ph = module.dilation[0] * (kh - 1)
+        pw = module.dilation[1] * (kw - 1)
     elif module.padding == "valid":
-        padding = (0, 0, 0, 0)
+        ph = pw = 0
     else:
-        ph, pw = module.padding
-        padding = (pw, pw, ph, ph)
-    if any(padding):
+        ph, pw = 2 * module.padding[0], 2 * module.padding[1]
+    if ph or pw:
+        pad = (pw // 2, pw - pw // 2, ph // 2, ph - ph // 2)
         mode = "constant" if module.padding_mode == "zeros" else module.padding_mode
-        inputs = F.pad(inputs, padding, mode=mode)
+        x = F.pad(x, pad, mode=mode)
 
-    height, width = output.shape[-2:]
-    locations = torch.randint(
-        inputs.shape[0] * height * width, (ORTHO_ACTIVATIONS,), generator=generator
-    ).to(inputs.device)
-    batches = locations // (height * width)
-    rows = (locations // width % height) * sh
-    cols = (locations % width) * sw
-    rows = rows[:, None, None] + dh * torch.arange(kh, device=inputs.device)[None, :, None]
-    cols = cols[:, None, None] + dw * torch.arange(kw, device=inputs.device)[None, None, :]
-    patches = inputs.permute(0, 2, 3, 1)[batches[:, None, None], rows, cols]
-    return patches.permute(0, 3, 1, 2).reshape(len(locations), -1)
+    patches = F.unfold(x, module.kernel_size, dilation=module.dilation, stride=module.stride)
+    return patches.transpose(1, 2).reshape(-1, patches.shape[1])
 
 
-def activation_basis(rows):
-    _, singular, right = np.linalg.svd(rows, full_matrices=False)
-    tolerance = max(rows.shape) * np.finfo(rows.dtype).eps * singular[0]
-    numeric_rank = np.count_nonzero(singular > tolerance)
-    energy = singular[:numeric_rank].astype(np.float64) ** 2
-    cumulative = energy.cumsum()
-    rank = 0
-    if numeric_rank:
-        rank = min(
-            int(np.searchsorted(cumulative, ORTHO_ENERGY * cumulative[-1])) + 1,
-            numeric_rank,
-            ORTHO_MAX_RANK,
-        )
-    basis = right[:rank].T.copy()
-    importance = np.ones(rank, dtype=rows.dtype)
-    if not ORTHO_STRICT:
-        importance = 1.0 / (1.0 + np.exp(-ORTHO_BETA * singular[:rank]))
-    return basis, importance
+def collect_grams(model, layers, images, scheduler):
+    """Estimate each layer's uncentered second moment over local inputs and uniform time."""
+    grams = {}
+    row_counts = {}
+
+    def record(key, module, inputs):
+        x = inputs[0].detach()
+        # Accumulate in at least float32 even during a BF16 forward.
+        with torch.autocast(device_type=x.device.type, enabled=False):
+            dtype = torch.float64 if x.dtype == torch.float64 else torch.float32
+            rows = activation_rows(module, x.to(dtype))
+            partial = (rows.T @ rows).cpu()
+        if key not in grams:
+            grams[key] = partial
+            row_counts[key] = 0
+        else:
+            grams[key].add_(partial)
+        row_counts[key] += rows.shape[0]
+
+    handles = []
+
+    try:
+        for key, module in layers.items():
+            handles.append(module.register_forward_pre_hook(
+                lambda layer, inputs, key=key: record(key, layer, inputs)
+            ))
+        xt, t, _ = noisy_calibration_batch(images, scheduler)
+        for start in range(0, len(xt), CALIBRATION_BATCH_SIZE):
+            stop = start + CALIBRATION_BATCH_SIZE
+            with torch.autocast(
+                    device_type=xt.device.type, dtype=torch.bfloat16, enabled=args.bf_16
+            ):
+                model(xt[start:stop], t[start:stop])
+    finally:
+        for handle in handles:
+            handle.remove()
+    for key, gram in grams.items():
+        gram.div_(row_counts[key])
+    return grams
 
 
-def project_delta(delta, basis, importance, mu):
-    return delta - mu * (((delta @ basis) * importance) @ basis.T)
+def activation_basis(gram):
+    """The eigenvectors are input directions; sqrt(eigenvalue) is their RMS activation."""
+    eigenvalues, vectors = torch.linalg.eigh(gram)  # Ascending order.
+    eigenvalues.clamp_min_(0)
+    cumulative = eigenvalues.flip(0).to(torch.float64).cumsum(0)
+    if cumulative[-1].item() == 0:
+        return vectors[:, :0], eigenvalues[:0]
+    rank = int(torch.searchsorted(cumulative, ORTHO_ENERGY * cumulative[-1]).item()) + 1
+    # Keep the same ascending order for the selected vectors and their weights.
+    # importance = torch.sigmoid(ORTHO_BETA * eigenvalues[-rank:].sqrt())
+    importance = torch.ones_like(eigenvalues[-rank:])
+    return vectors[:, -rank:], importance
 
 
 def local_calibration_data(loader):
     samples = []
-    remaining = 2 * ORTHO_IMAGES
+    remaining = ORTHO_IMAGES + ORTHO_PROBE_IMAGES
     for x0, *_ in loader:
         batch = x0[:remaining].detach().to("cpu", copy=True)
         samples.append(batch)
@@ -232,125 +256,148 @@ def local_calibration_data(loader):
         if remaining == 0:
             break
     inputs = torch.cat(samples)
-    basis_images, probe_images = inputs[::2], inputs[1::2]
-    if len(probe_images) == 0:
-        probe_images = basis_images
-    return basis_images, probe_images
+
+    # Reserve a proportional tail for the probe, with at least one image.
+    total_budget = ORTHO_IMAGES + ORTHO_PROBE_IMAGES
+    probe_count = max(1, len(inputs) * ORTHO_PROBE_IMAGES // total_budget)
+    split = len(inputs) - probe_count
+    return inputs[:split], inputs[split:]
 
 
-def noisy_calibration_batch(images, scheduler, generator):
-    t = torch.randint(args.T, (len(images),), generator=generator).to(args.device)
-    noise = torch.randn(images.shape, generator=generator, dtype=images.dtype).to(args.device)
+def noisy_calibration_batch(images, scheduler):
+    t = torch.randint(args.T, (len(images),)).to(args.device)
+    noise = torch.randn(images.shape, dtype=images.dtype).to(args.device)
     return scheduler.add_noise(images.to(args.device), noise, t), t, noise
 
 
 def calibration_loss(model, batch):
     xt, t, noise = batch
-    with torch.autocast(device_type=xt.device.type, dtype=torch.bfloat16, enabled=args.bf_16):
-        predicted = model(xt, t).sample
-    return F.mse_loss(predicted.float(), noise.float()).item()
+    squared_error = torch.zeros((), device=xt.device, dtype=torch.float64)
+    for start in range(0, len(xt), CALIBRATION_BATCH_SIZE):
+        stop = start + CALIBRATION_BATCH_SIZE
+        with torch.autocast(device_type=xt.device.type, dtype=torch.bfloat16, enabled=args.bf_16):
+            predicted = model(xt[start:stop], t[start:stop]).sample
+        squared_error += F.mse_loss(predicted.float(), noise[start:stop].float(), reduction="sum")
+    return squared_error.item() / noise.numel()
+
+
+def projected_components(grams, state, peer_state, device):
+    components = {}
+    max_rank = 0
+    for key in list(grams):
+        gram = grams.pop(key).to(device)
+        basis, importance = activation_basis(gram)
+        max_rank = max(max_rank, importance.numel())
+        delta = (peer_state[key].to(device=device, dtype=gram.dtype)
+                 - state[key].to(device=device, dtype=gram.dtype)).flatten(1)
+        overlap = ((delta @ basis) * importance) @ basis.T
+        components[key] = overlap.reshape_as(state[key]).cpu()
+        del gram, basis, importance, delta, overlap
+    return components, max_rank
+
+
+def mix_projected(state, peer_state, components, sim):
+    mixed = state.copy()
+    for key, overlap in components.items():
+        local = state[key].to(overlap.dtype)
+        delta = peer_state[key].to(overlap.dtype) - local
+        sim = max(sim, 0)
+        update = delta -  (1 - sim) * overlap
+        global_step = (1 + sim) / 2
+        mixed[key] = local.add(update, alpha=global_step).to(state[key].dtype)
+    return mixed
+
+
+def cosine_similarity(state1, state2):
+    keys = [k for k in state1 if k in state2 and state1[k].is_floating_point()]
+
+    v1 = torch.cat([state1[k].flatten().float() for k in keys])
+    v2 = torch.cat([state2[k].flatten().float() for k in keys])
+
+    return F.cosine_similarity(v1, v2, dim=0).item()
+
+
+def update_cosine_similarity(peer_state, state, last_state):
+    keys = [key for key, value in peer_state.items() if value.is_floating_point()]
+
+    peer_update = torch.cat([
+        (peer_state[key].float() - last_state[key].float()).flatten()
+        for key in keys
+    ])
+    local_update = torch.cat([
+        (state[key].float() - last_state[key].float()).flatten()
+        for key in keys
+    ])
+
+    return F.cosine_similarity(peer_update, local_update, dim=0).item()
 
 
 @torch.no_grad()
-def aggregate_orthogonal(model, states, weights, layers, loaders, scheduler,
-                         calibration, last_reset, round_id):
+def aggregate_orthogonal(model, states, last_states, weights, layers, loaders, scheduler,
+                         calibration):
     result = {}
     model.eval()
     for client, state in states.items():
-        peers = {k: w for k, w in weights.items() if k != client}
-        if not peers or GLOBAL_STEP == 0:
-            result[client] = state
-            continue
-
-        total = sum(peers.values())
-        peer_state = weighted_shared(states, {k: w / total for k, w in peers.items()}, layers)
+        peer_state = weighted_shared(states, weights, layers)
         if client not in calibration:
             calibration[client] = local_calibration_data(loaders[client])
-        generator = torch.Generator().manual_seed(7919 + client)
-        basis_batch, probe_batch = (
-            noisy_calibration_batch(images, scheduler, generator) for images in calibration[client]
-        )
+        basis_images, probe_images = calibration[client]
+
+        probe_batch = noisy_calibration_batch(probe_images, scheduler)
+
         model.load_state_dict(state)
 
-        rows = {}
+        grams = collect_grams(model, layers, basis_images, scheduler)
 
-        def record(key, module, inputs, output):
-            if key not in rows:
-                sampled = sample_activation_rows(module, inputs[0], output, generator)
-                rows[key] = sampled.to(device="cpu", dtype=torch.float32).numpy()
+        components, max_rank = projected_components(grams, state, peer_state, args.device)
 
-        hooks = [
-            module.register_forward_hook(
-                lambda module, inputs, output, key=key: record(key, module, inputs, output)
-            )
-            for key, module in layers.items()
-        ]
-        try:
-            calibration_loss(model, basis_batch)
-        finally:
-            for hook in hooks:
-                hook.remove()
-        bases = {key: activation_basis(value) for key, value in rows.items()}
-        rows.clear()
         reference_loss = calibration_loss(model, probe_batch)
 
-        def mix(mu):
-            mixed = {}
-            sent_sq = applied_sq = 0.0
-            for key, (basis, importance) in bases.items():
-                ref = state[key]
-                dtype = torch.float64 if ref.dtype == torch.float64 else torch.float32
-                local = ref.to(dtype=dtype)
-                delta = (peer_state[key].to(dtype=dtype) - local).flatten(1).numpy()
-                update = project_delta(delta, basis, importance, mu)
-                sent_sq += np.vdot(delta, delta).item()
-                applied_sq += np.vdot(update, update).item()
-                shift = torch.from_numpy(update).reshape_as(ref)
-                mixed[key] = local.add(shift, alpha=GLOBAL_STEP).to(dtype=ref.dtype)
-            ratio = GLOBAL_STEP * math.sqrt(applied_sq / sent_sq) if sent_sq else 0.0
-            return state | mixed, ratio
-
-        mu = 1.0 if ORTHO_STRICT else ORTHO_DECAY ** (round_id - last_reset[client])
-        candidate, ratio = mix(mu)
+        # mu = ORTHO_DECAY ** (round_id - last_reset[client])
+        # mu = 1
+        sim = update_cosine_similarity(peer_state, state, last_states[client])
+        mu = min(1 - sim, 1)
+        candidate = mix_projected(state, peer_state, components, mu)
         model.load_state_dict(candidate)
         change = (calibration_loss(model, probe_batch) - reference_loss) / max(reference_loss, 1e-12)
-        if not ORTHO_STRICT and change >= ORTHO_TAU:
-            last_reset[client] = round_id
-            if mu < 1.0:
-                mu = 1.0
-                candidate, ratio = mix(mu)
-                model.load_state_dict(candidate)
-                change = (calibration_loss(model, probe_batch) - reference_loss) / max(reference_loss, 1e-12)
+
         result[client] = candidate
+
         print(
-            f"Round {round_id}, client {client}: mu={mu:.4f}, "
-            f"accepted_delta_norm={ratio:.3f}, local_probe_mse_change={change:+.2%}"
+            f"client {client}: sim={sim:.4f}, max_layer_rank={max_rank}, "
+            f"basis_images={len(basis_images)}, "
+            f"probe_images={len(probe_images)}, "
+            f"local_probe_mse_change={change:+.2%} "
+            f"State Similarity local vs candidate: {cosine_similarity(state, candidate):+.2%}"
         )
     return result
 
 
-def main():
-    if not 0 < args.client_selected_ratio <= 1 or args.num_clients < 1:
-        raise ValueError("Need at least one client and client_selected_ratio in (0, 1]")
-    if not 1 <= FL_ROUNDS <= args.client_epochs:
-        raise ValueError("FL_ROUNDS must be between 1 and client_epochs")
-    if AGGREGATION not in {"orthogonal", "scalar"}:
-        raise ValueError("AGGREGATION must be orthogonal or scalar")
-    if AGGREGATION == "scalar" and PEER_FRACTION is not None and not 0 <= PEER_FRACTION <= 1:
-        raise ValueError("PEER_FRACTION must be None or in [0, 1]")
-    if AGGREGATION == "orthogonal" and (
-        not 0 <= GLOBAL_STEP <= 1 or not 0 < ORTHO_ENERGY <= 1 or not 0 < ORTHO_DECAY <= 1
-        or min(ORTHO_MAX_RANK, ORTHO_ACTIVATIONS, ORTHO_IMAGES) < 1
-        or ORTHO_BETA < 0 or ORTHO_TAU < 0
-    ):
-        raise ValueError("Invalid orthogonal aggregation settings")
+def load_states(folder, clients):
+    return {
+        k: torch.load(folder / f"client{k}.pth", map_location="cpu", weights_only=True)
+        for k in clients
+    }
 
+
+def resume_point(path):
+    # Return the last completed round and the optional checkpoint within the next one.
+    if path.parent.name in ("pre_aggregation", "after_aggregation"):
+        path = path.parent
+    if path.name in ("after_aggregation", "round.pth"):
+        path = path.parent
+    if path.name.isdecimal():
+        return path, None
+    return path.parent.parent / str(int(path.parent.name) - 1), path
+
+
+def main():
+    start_round = 1
+    resume = None
+    base_epochs, extra_epochs = divmod(args.client_epochs, FL_ROUNDS)
     client_loaders = get_fl_train_dataloader()
     clients = range(args.num_clients)
-    if any(len(client_loaders[k]) == 0 for k in clients):
-        raise ValueError("Found an empty client loader")
-    per_round = math.ceil(args.num_clients * args.client_selected_ratio)
-    base_epochs, extra_epochs = divmod(args.client_epochs, FL_ROUNDS)
+    num_clients_per_round = math.ceil(args.num_clients * args.client_selected_ratio)
 
     scheduler = get_train_scheduler()
     model = get_diff_model()
@@ -358,60 +405,63 @@ def main():
     states = dict.fromkeys(clients, initial)
     steps = dict.fromkeys(clients, 0)
     keys = tuple(key for key in initial if key.startswith(SHARED_PREFIXES[SHARE]))
-    if not keys:
-        raise ValueError(f"No state keys match SHARE={SHARE!r}")
     del initial
 
     calibration = {}
-    last_reset = dict.fromkeys(clients, 1)
-    if AGGREGATION == "orthogonal":
-        layers = orthogonal_layers(model, keys)
-        if not layers:
-            raise ValueError(f"No supported Linear or Conv2d weights match SHARE={SHARE!r}")
+    layers = orthogonal_layers(model, keys)
 
-    output = Path(args.model_path)
-    if AGGREGATION == "orthogonal":
-        rule = "ortho_strict" if ORTHO_STRICT else "ortho_relaxed"
-    else:
-        rule = "avg" if PEER_FRACTION is None else f"peer{PEER_FRACTION}"
-    folder = output / f"{args.method}_{SHARE}_{rule}"
-    for round_id in range(1, FL_ROUNDS + 1):
+    if RESUME_FROM is not None:
+        previous, resume = resume_point(args.check_path / str(RESUME_FROM))
+        start_round = int(previous.name) + 1
+        if start_round > 1:
+            states = load_states(previous / "after_aggregation", clients)
+            saved = torch.load(previous / "round.pth", map_location="cpu", weights_only=True)
+            steps = saved["steps"]
+            calibration = saved["calibration"]
+
+    for round_id in range(start_round, FL_ROUNDS + 1):
+        round_dir = args.check_path / str(round_id)
+        round_dir.mkdir(parents=True, exist_ok=True)
+        before = round_dir / "pre_aggregation"
         epochs = base_epochs + int(round_id <= extra_epochs)
-        selected = np.random.choice(args.num_clients, size=per_round, replace=False)
-        raw = np.asarray(get_weights(selected, client_loaders), dtype=float)
-        if raw.shape != (per_round,) or not np.all(np.isfinite(raw) & (raw > 0)):
-            raise ValueError("get_weights must return one positive finite weight per selected client")
-        weights = dict(zip(selected.tolist(), (raw / raw.sum()).tolist()))
-        print(f"Round {round_id}/{FL_ROUNDS}: clients={selected.tolist()}, local epochs={epochs}")
+        paths = {}
 
-        for k in weights:
-            states[k], steps[k] = train_client(
-                model, states[k], client_loaders[k], scheduler, k, round_id, epochs, steps[k]
-            )
-        if round_id == FL_ROUNDS:
-            before = folder / "pre_aggregation"
+        selected = np.random.choice(args.num_clients, size=num_clients_per_round, replace=False)
+        raw = np.asarray(get_weights(selected, client_loaders), dtype=float)
+        weights = dict(zip(selected.tolist(), (raw / raw.sum()).tolist()))
+
+        print(f"Round {round_id}/{FL_ROUNDS}: clients={list(weights)}, local epochs={epochs}")
+        last_states = states.copy()
+        if resume is not None and resume.name in ("pre_aggregation", "pre.pth"):
+            states = load_states(resume.parent / "pre_aggregation", clients)
+            saved = torch.load(resume.parent / "pre.pth", map_location="cpu", weights_only=True)
+            steps = saved["steps"]
+        else:
+            for client in weights:
+                states[client], steps[client] = train_client(
+                    model, states[client], client_loaders[client], scheduler, client, round_id, epochs,
+                    steps[client], paths.get(client)
+                )
+
             before.mkdir(parents=True, exist_ok=True)
             for k, state in states.items():
                 torch.save(state, before / f"client{k}.pth")
+            torch.save({"steps": steps,}, round_dir / "pre.pth")
             print(f"Saved {len(states)} pre-aggregation models in {before}")
-        # Broadcast to every client. Only this round's participants contribute updates.
-        if AGGREGATION == "orthogonal":
-            states = aggregate_orthogonal(
-                model, states, weights, layers, client_loaders, scheduler,
-                calibration, last_reset, round_id,
-            )
-        else:
-            states = aggregate_round(states, weights, keys, PEER_FRACTION)
+        resume = None
 
-    if AGGREGATION == "scalar" and SHARE == "all" and PEER_FRACTION is None:
-        path = output / f"{args.method}.pth"
-        torch.save(states[0], path)
-        print(f"Saved global EMA weights to {path}")
-    else:
+        states = aggregate_orthogonal(
+            model, states, last_states, weights, layers, client_loaders, scheduler,
+            calibration,
+        )
+
+        after = round_dir / "after_aggregation"
+        after.mkdir(parents=True, exist_ok=True)
         for k, state in states.items():
-            torch.save(state, folder / f"client{k}.pth")
-        print(f"Saved {len(states)} personalized EMA models in {folder}")
+            torch.save(state, after / f"client{k}.pth")
 
+        torch.save({"steps": steps, "calibration": calibration, },
+                   round_dir / "round.pth")
 
 if __name__ == "__main__":
     main()

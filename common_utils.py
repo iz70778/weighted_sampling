@@ -1,4 +1,5 @@
 import numpy as np
+import torch
 from diffusers import UNet2DModel, DDPMScheduler
 
 from config import args
@@ -12,18 +13,8 @@ def get_diff_model(in_channels=None):
             out_channels=3,
             layers_per_block=2,
             block_out_channels=(128, 256, 256, 256),
-            down_block_types=(
-                "DownBlock2D",
-                "AttnDownBlock2D",
-                "DownBlock2D",
-                "DownBlock2D",
-            ),
-            up_block_types=(
-                "UpBlock2D",
-                "UpBlock2D",
-                "AttnUpBlock2D",
-                "UpBlock2D",
-            ),
+            down_block_types=("DownBlock2D", "AttnDownBlock2D", "DownBlock2D", "DownBlock2D",),
+            up_block_types=("UpBlock2D", "UpBlock2D", "AttnUpBlock2D", "UpBlock2D",),
             dropout=0.1,
             norm_num_groups=32,
             attention_head_dim=256,
@@ -92,6 +83,10 @@ def get_diff_model(in_channels=None):
         ).to(args.device)
     else:
         raise NotImplementedError
+
+    if args.method == "spire":
+        model.class_embedding = torch.nn.Identity()
+        model.register_to_config(class_embed_type="identity")
 
     return model
 

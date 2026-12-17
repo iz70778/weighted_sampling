@@ -4,9 +4,10 @@ run:
   num_clients: 5
   dirichlet_alpha: 0.1
   num_samplings: 5000
+#  num_samplings: 10000
   ddim: true
   client_selected_ratio: 1.0
-  device: cuda:1
+  device: cuda:0
 
 
 defaults:
@@ -46,8 +47,8 @@ datasets:
 
   celeba:
     num_classes: 16
-    client_epochs: 50
-    rounds: 50
+    client_epochs: 100
+    rounds: 100
     image_size: 64
     image_channel: 3
     batchsize: 64

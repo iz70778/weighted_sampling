@@ -11,9 +11,11 @@ from train.train_utils import get_optimizer, get_ema_model, get_warmup_steps, ge
 
 if __name__ == '__main__':
     method = "pfdm"
+    args.lr =  1.0e-4
+    epoch_ratio = 0.8
+    # data_ratio = 0.5
+    data_ratio = 0.8
 
-    epoch_ratio = 0.6
-    data_ratio = 0.5
 
     args.client_epochs = int(args.client_epochs * epoch_ratio)
 
@@ -102,7 +104,7 @@ if __name__ == '__main__':
             ema_model.step(model.parameters())
         avg_loss = total_loss / len(train_loader)
         print(f"Method {method} - Epoch {epoch}: Loss = {avg_loss:.4f}")
-        if epoch % 100 == 0 or epoch == args.client_epochs:
+        if epoch % 10 == 0 or epoch == args.client_epochs:
             torch.save({
                 "epoch": epoch,
                 "model": model.state_dict(),

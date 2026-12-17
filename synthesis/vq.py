@@ -81,7 +81,6 @@ def ddim_sample(
             for j, img in enumerate(x):
                 save_image(img, img_path / f"{i + j:05d}.png")
 
-#
 def sample_data(model, img_path, num_samplings, codebook):
     os.makedirs(img_path, exist_ok=True)
     if args.ddim:
@@ -93,8 +92,6 @@ def sample_data(model, img_path, num_samplings, codebook):
 if __name__ == "__main__":
 
     clients = list(range(args.num_clients))
-    client_loaders = get_fl_train_dataloader()
-
     weights = [1 / args.num_clients for _ in range(args.num_clients)]
 
     model = load_trained_model("vq")

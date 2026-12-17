@@ -129,7 +129,7 @@ def train_vq():
 
         torch.save({
             "model_config": dict(global_model.config),
-            "model": global_model.state_dict(),
+            "model": global_state,
         }, args.check_path / f"{args.method}_{cur_round}.pth")
         global_model.load_state_dict(global_state)
 

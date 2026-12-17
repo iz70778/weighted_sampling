@@ -1,92 +1,172 @@
+"""在项目根目录运行，args.img_path 指向方法目录（例如 results/cifar10/imgs/ws）。
+
+python evaluate_client_fid.py                 # 逐个客户端计算两项 FID
+python evaluate_client_fid.py --client-id 0   # 只评估客户端 0
+python evaluate_client_fid.py --combined      # 原来的合并 FID
+其余项目参数仍由 config.py 解析。
+"""
+
+import argparse
 import csv
+import json
+import sys
 from datetime import datetime
 from pathlib import Path
 
 import torch
-from torch.utils.data import DataLoader
+from torch.utils.data import DataLoader, Subset
 from torch_fidelity import FeatureExtractorInceptionV3, FeatureExtractorVGG16
 from torch_fidelity.datasets import ImagesPathDataset
 from torch_fidelity.metric_fid import fid_features_to_statistics, fid_statistics_to_metric
 from torch_fidelity.metric_isc import isc_features_to_metric
 from torch_fidelity.utils import cache_lookup_one_recompute_on_miss
-from torchvision import transforms, datasets
+from torchvision import datasets, transforms
 from torchvision.datasets.folder import IMG_EXTENSIONS
 from tqdm import tqdm
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--client-id", type=int)
+    options, remaining = parser.parse_known_args()
+    sys.argv[1:] = remaining
 
 from config import args
 
 
-@torch.inference_mode()
-def evaluate_generated(metrics):
+def _resize():
     size = args.image_size
-    batch_size = args.test_batchsize
-    device = args.device
-    cache_key = f"{args.dataset}-train"
-    cache_options = dict(cache=True, cache_root=Path(args.results_path / ".cache"), verbose=True)
+    return transforms.Resize((size, size), interpolation=transforms.InterpolationMode.BILINEAR)
 
-    resize = transforms.Resize((size, size), interpolation=transforms.InterpolationMode.BILINEAR)
-    to_tensor = transforms.PILToTensor()
-    folder_transform = transforms.Compose([resize, to_tensor])
-    train_transform = transforms.Compose([lambda image: image.convert("RGB"), resize, to_tensor])
 
-    def folder_images(root):
-        paths = sorted(
-            path for path in Path(root).expanduser().rglob("*")
-            if path.is_file() and path.suffix.lower() in IMG_EXTENSIONS
+def _folder_images(root):
+    paths = sorted(
+        p for p in Path(root).expanduser().rglob("*")
+        if p.is_file() and p.suffix.lower() in IMG_EXTENSIONS
+    )
+    # ImagesPathDataset 读取时会转成 RGB，生成图无需再次做 CelebA 的中心裁剪。
+    transform = transforms.Compose([_resize(), transforms.PILToTensor()])
+    return ImagesPathDataset(paths, transforms=transform)
+
+
+def _training_images():
+    transform = transforms.Compose([
+        transforms.Lambda(lambda image: image.convert("RGB")),
+        *([transforms.CenterCrop(178)] if args.dataset == "celeba" else []),
+        _resize(),
+        transforms.PILToTensor(),
+    ])
+    root = Path(args.dataset_path).expanduser()
+    if args.dataset == "tiny_imagenet":
+        return datasets.ImageFolder(root / "train", transform=transform)
+    if args.dataset == "celeba":
+        return datasets.CelebA(root, split="train", transform=transform)
+    if args.dataset == "cifar10":
+        return datasets.CIFAR10(root, train=True, transform=transform)
+    if args.dataset == "fmnist":
+        return datasets.FashionMNIST(root, train=True, transform=transform)
+    raise NotImplementedError(args.dataset)
+
+
+def _features(images, model, label):
+    loader = DataLoader(images, batch_size=args.test_batchsize, shuffle=False, drop_last=False)
+    batches = []
+    for batch in tqdm(loader, desc=label, leave=False):
+        pixels = batch if isinstance(batch, torch.Tensor) else batch[0]
+        outputs = model(pixels.to(args.device))
+        batches.append(tuple(output.cpu() for output in outputs))
+    return tuple(torch.cat(layer) for layer in zip(*batches))
+
+
+def _cached_real(name, compute):
+    return cache_lookup_one_recompute_on_miss(
+        f"{args.dataset}-train-{name}", compute,
+        cache=True, cache_root=Path(args.results_path) / ".cache", verbose=True,
+    )
+
+
+def _fid(fake_stats, real_stats):
+    score = fid_statistics_to_metric(fake_stats, real_stats, verbose=False)
+    return score["frechet_inception_distance"]
+
+
+def _load_partition(n_train):
+    path = Path(args.results_path) / "indices.json"
+    with path.open(encoding="utf-8") as f:
+        partition = json.load(f)
+    seen = set()
+    for k, indices in enumerate(partition):
+        for i in indices:
+            seen.add(i)
+    return partition
+
+
+@torch.inference_mode()
+def evaluate_client_fid(client_id=None):
+    train = _training_images()
+    partition = _load_partition(len(train))
+
+    client_ids = range(len(partition)) if client_id is None else [client_id]
+    clients = {}
+    for k in client_ids:
+        folder = args.img_path / str(k)
+        fake = _folder_images(folder)
+        clients[k] = fake
+
+    inception = FeatureExtractorInceptionV3("inception-v3-compat", ["2048"]).to(args.device).eval()
+    train_features = None
+
+    def global_stats():
+        nonlocal train_features
+        train_features = _features(train, inception, "Train Inception features")[0]
+        return fid_features_to_statistics(train_features)
+
+    def local_stats(indices):
+        features = _features(Subset(train, indices), inception, "Local Inception features")[0]
+        return fid_features_to_statistics(features)
+
+    real_global = _cached_real("fid-inception-2048", global_stats)
+    results = {}
+    for k, fake in clients.items():
+        indices = partition[k]
+        fake_stats = fid_features_to_statistics(
+            _features(fake, inception, f"Client {k} generated features")[0]
         )
-        return ImagesPathDataset(paths, transforms=folder_transform)
+        fid_global = round(_fid(fake_stats, real_global), 2)
+        real_local = _cached_real(
+            f"fid-inception-2048-client{k}",
+            lambda idx=indices: local_stats(idx),
+        )
+        fid_local = round(_fid(fake_stats, real_local), 2)
+        results[k] = dict(
+            # n_fake=len(fake), n_global=len(train), n_local=len(indices),
+            fid_global=fid_global, fid_local=fid_local,
+        )
+        print(f"Client {k} | FID_global={fid_global:.2f} | FID_local={fid_local: .2f}", flush=True)
+    return results
 
-    real = None
 
-    fake = folder_images(args.img_path)
-
+@torch.inference_mode()
+def evaluate_generated(metrics="fid"):
+    fake = _folder_images(args.img_path)
     result = {}
-
     layers = []
     if "fid" in metrics:
         layers.append("2048")
     if "is" in metrics:
         layers.append("logits_unbiased")
 
-    def training_images():
-        nonlocal real
-        if real is None:
-            if args.dataset == "tiny_imagenet":
-                raise NotImplementedError
-                real = folder_images(args.dataset_path / "tiny-imagenet-200" / "train")
-            elif args.dataset == "celeba":
-                real = datasets.CelebA(args.dataset_path, split="train", transform=train_transform)
-            elif args.dataset == "cifar10":
-                real = datasets.CIFAR10(args.dataset_path, train=True, transform=train_transform)
-            elif args.dataset == "fmnist":
-                real = datasets.FashionMNIST(args.dataset_path, train=True, transform=train_transform)
-            else:
-                raise NotImplementedError
-        return real
-
-    def features(images, model, label, show_tqdm=False):
-        batches = []
-        loader = DataLoader(images, batch_size=batch_size)
-        for batch in tqdm(loader, desc=label, leave=False, disable=not show_tqdm):
-            pixels = batch if isinstance(batch, torch.Tensor) else batch[0]
-            outputs = model(pixels.to(device))
-            batches.append(tuple(output.cpu() for output in outputs))
-        return tuple(torch.cat(layer) for layer in zip(*batches))
-
     if layers:
-        inception = FeatureExtractorInceptionV3("inception-v3-compat", layers).to(device)
-        generated = dict(zip(layers, features(fake, inception, "Generated Inception features")))
+        inception = FeatureExtractorInceptionV3("inception-v3-compat", layers).to(args.device).eval()
+        generated = dict(zip(layers, _features(fake, inception, "Generated Inception features")))
         if "fid" in metrics:
-            real_stats = cache_lookup_one_recompute_on_miss(
-                f"{cache_key}-fid-inception-2048",
+            real_stats = _cached_real(
+                "fid-inception-2048",
                 lambda: fid_features_to_statistics(
-                    features(training_images(), inception, "Train Inception features", show_tqdm=True)[0]
+                    _features(_training_images(), inception, "Train Inception features")[0]
                 ),
-                **cache_options,
             )
-            fake_stats = fid_features_to_statistics(generated["2048"])
-            score = fid_statistics_to_metric(fake_stats, real_stats, verbose=False)
-            result["fid"] = score["frechet_inception_distance"]
+            result["fid"] = _fid(fid_features_to_statistics(generated["2048"]), real_stats)
         if "is" in metrics:
             score = isc_features_to_metric(generated["logits_unbiased"], splits=10)
             result["is"] = score["inception_score_mean"]
@@ -94,12 +174,11 @@ def evaluate_generated(metrics):
         del inception, generated
 
     if "recall" in metrics:
-        vgg = FeatureExtractorVGG16("vgg16", ["fc2_relu"]).to(device)
-        generated = features(fake, vgg, "Generated VGG features")[0].to(device)
-        reference = cache_lookup_one_recompute_on_miss(
-            f"{cache_key}-recall-vgg16-fc2_relu",
-            lambda: features(training_images(), vgg, "Train VGG features", show_tqdm=True)[0],
-            **cache_options,
+        vgg = FeatureExtractorVGG16("vgg16", ["fc2_relu"]).to(args.device).eval()
+        generated = _features(fake, vgg, "Generated VGG features")[0].to(args.device)
+        reference = _cached_real(
+            "recall-vgg16-fc2_relu",
+            lambda: _features(_training_images(), vgg, "Train VGG features")[0],
         )
         del vgg
 
@@ -111,31 +190,37 @@ def evaluate_generated(metrics):
             distances[:, start:start + len(queries)].fill_diagonal_(torch.inf)
             radii.append(distances.topk(3, largest=False).values[:, -1])
         radii = torch.cat(radii)
-        covered = torch.zeros((), dtype=torch.long, device=device)
-        for queries in reference.split(batch_size):
-            covered += (torch.cdist(queries.to(device), generated) <= radii).any(dim=1).sum()
+        covered = torch.zeros((), dtype=torch.long, device=args.device)
+        for queries in reference.split(args.test_batchsize):
+            covered += (torch.cdist(queries.to(args.device), generated) <= radii).any(dim=1).sum()
         result["recall"] = covered.item() / len(reference)
-
     return result
 
 
-if __name__ == '__main__':
-    result = evaluate_generated("fid")
-
-    for k, v in result.items():
-        result[k] = round(v, 2)
-        print(f"{k}: {result[k]}")
-
-    log_path = args.results_path / "fid.csv"
+def main(client_id=None):
     now = datetime.now().strftime("%m-%d %H:%M")
+    root = Path(args.results_path)
+    if args.pfl is False:
+        result = evaluate_generated("fid")
+        for key, value in result.items():
+            result[key] = round(value, 2)
+            print(f"{key}: {result[key]}")
+        with (root / "fid.csv").open("a", newline="", encoding="utf-8") as f:
+            csv.writer(f).writerow([
+                now, args.dataset, args.method, result.get("fid", ""),
+                result.get("is", ""), result.get("recall", ""), "",
+            ])
+    else:
+        results = evaluate_client_fid(client_id)
+        log_path = root / "fid_clients.csv"
+        with log_path.open("a", newline="", encoding="utf-8") as f:
+            columns = ["time", "dataset", "method", "client_id", "fid_global", "fid_local"]
+            writer = csv.DictWriter(f, fieldnames=columns)
+            if f.tell() == 0:
+                writer.writeheader()
+            for k, row in results.items():
+                writer.writerow(dict(time=now, dataset=args.dataset, method=args.method, client_id=k, **row))
 
-    with log_path.open("a", newline="", encoding="utf-8") as f:
-        csv.writer(f).writerow([
-            now,
-            args.dataset,
-            args.method,
-            result.get("fid", ""),
-            result.get("is", ""),
-            result.get("recall", ""),
-            "",  # 备注
-        ])
+
+if __name__ == "__main__":
+    main(options.client_id)

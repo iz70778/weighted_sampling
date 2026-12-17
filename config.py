@@ -29,6 +29,9 @@ def parse_args():
     parser.add_argument("--ddim", type=bool)
     parser.add_argument("--device", type=str)
     parser.add_argument("--type", type=str)
+    parser.add_argument("--pfl", type=lambda x: x.lower() == "true",
+                        nargs="?", const=True, default=False)
+
     # parser.add_argument("--rounds", type=int)
 
     parser.set_defaults(**config["run"])
@@ -66,6 +69,10 @@ def parse_args():
     args.num_workers = 4 if is_large_dataset else 0
 
     args.model_path.mkdir(parents=True, exist_ok=True)
+
+    if args.pfl:
+        args.num_samplings *= 5
+        args.img_path = args.img_path.with_name(args.img_path.name + "_pfl")
 
     return args
 
